@@ -165,9 +165,18 @@ export default function HomeView({
 
       {!hasMedia && (
         <div className="empty">
-          素材库里还没有内容。把文件放进 <code>media/</code> 后运行：
-          <br />
-          <code>node scripts/scan.ts --dir media --commit</code>
+          <div style={{ fontSize: 15, color: "var(--ink)", marginBottom: 10 }}>
+            素材库里还没有内容
+          </div>
+          <div>
+            把 PDF / MP3 / MP4 放进 <code>media/</code> 目录，然后运行
+          </div>
+          <div style={{ margin: "10px 0" }}>
+            <code>npm run scan</code>
+          </div>
+          <div style={{ fontSize: 12 }}>
+            扫完后刷新这个页面，任务卡会自动分配今天要读的书
+          </div>
         </div>
       )}
 
