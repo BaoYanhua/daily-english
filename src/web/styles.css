@@ -212,6 +212,7 @@ button {
   color: var(--muted);
   line-height: 1.35;
   margin-top: auto;
+  padding-right: 30px; /* 给右下角勾选按钮让位 */
 }
 
 .task .badge {

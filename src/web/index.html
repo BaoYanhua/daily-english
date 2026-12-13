@@ -4,6 +4,26 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>英语学习中心 v2</title>
+    <script>
+      // 最早的错误兜底：模块脚本加载失败时浏览器只会白屏，
+      // 这里把它显示出来，避免"打不开又不知道为什么"。
+      window.addEventListener(
+        "error",
+        function (e) {
+          if (typeof ErrorEvent === "undefined" || !(e instanceof ErrorEvent)) return;
+          var box = document.getElementById("fatal");
+          if (!box) {
+            box = document.createElement("pre");
+            box.id = "fatal";
+            box.style.cssText =
+              "position:fixed;inset:0;background:#fff5f5;color:#900;font:13px/1.5 ui-monospace,monospace;padding:20px;white-space:pre-wrap;z-index:99999;margin:0;overflow:auto";
+            (document.body || document.documentElement).appendChild(box);
+          }
+          box.textContent += "ERROR: " + (e.message || e.error) + "\n";
+        },
+        true
+      );
+    </script>
   </head>
   <body style="margin: 0; background: #fff">
     <div id="root"></div>

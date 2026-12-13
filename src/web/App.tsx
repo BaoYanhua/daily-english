@@ -33,6 +33,11 @@ export default function App() {
     void loadToday();
   }, [loadToday]);
 
+  // 标题里带上孩子名字，浏览器标签页一眼能认出来
+  useEffect(() => {
+    document.title = today ? "英语学习中心 · " + today.child.name : "英语学习中心 v2";
+  }, [today]);
+
   const toggle = useCallback(
     async (taskId: string, done: boolean) => {
       setToday((prev) =>
