@@ -15,7 +15,7 @@ import ItemView from "./views/ItemView.tsx";
 
 type Tab =
   | "today" | "shelf" | "phonics"
-  | "vault" | "practice" | "guide" | "assessment" | "point"
+  | "vault" | "practice" | "guide" | "assessment"
   | "catalog" | "map" | "logs" | "settings";
 type View = { t: "tab"; tab: Tab; sub?: string } | { t: "item"; itemId: string };
 
@@ -35,7 +35,6 @@ const MENU_GROUPS: Array<{ label: string; items: Array<{ id: Tab; icon: string; 
       { id: "practice", icon: "✏️", label: "配套练习" },
       { id: "guide", icon: "🧑‍🏫", label: "家长导读" },
       { id: "assessment", icon: "🎯", label: "测评材料" },
-      { id: "point", icon: "🖊️", label: "点读资源" },
     ],
   },
   {
@@ -230,7 +229,7 @@ export default function App() {
 
         {view.t === "tab" && view.tab === "vault" && <VaultView onBack={backToToday} />}
 
-        {view.t === "tab" && (view.tab === "practice" || view.tab === "guide" || view.tab === "assessment" || view.tab === "point") && (
+        {view.t === "tab" && (view.tab === "practice" || view.tab === "guide" || view.tab === "assessment") && (
           <MaterialsView kind={view.tab} />
         )}
 

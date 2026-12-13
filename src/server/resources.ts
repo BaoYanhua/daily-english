@@ -120,6 +120,8 @@ function walk(root: string, onFile: (rel: string, abs: string) => void): { seen:
         visit(abs, rel, depth + 1);
       } else if (e.isFile()) {
         if (SKIP_FILES.has(e.name.toLowerCase())) continue;
+        // 点读笔文件不收录
+        if (e.name.toLowerCase().endsWith(".kes")) continue;
         seen++;
         onFile(rel, abs);
       }

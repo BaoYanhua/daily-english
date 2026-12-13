@@ -72,7 +72,7 @@ test("解析：识别书目录，跳过双面版，标出载体角色", () => {
     assert.ok(animals);
 
     const roles = animals.assets.map((a) => a.role).sort();
-    assert.deepEqual(roles, ["book", "book_ds", "plan", "point", "workbook", "worksheet"], "双面版单独归类");
+    assert.deepEqual(roles, ["book", "book_ds", "plan", "workbook", "worksheet"], "点读文件已忽略，双面版单独归类");
 
     const main = animals.assets.find((a) => a.role === "book")!;
     assert.ok(main.rel.endsWith("_clr.pdf"), "正文取彩色版");
@@ -184,10 +184,6 @@ test("配套资源：按用途把材料分开", () => {
     const guide = buildMaterials(env.db, "guide");
     assert.ok(guide.stats.byRole.plan >= 1, "有教案");
 
-    const point = buildMaterials(env.db, "point");
-    assert.ok(point.stats.byRole.point >= 1, "有点读文件");
-    assert.equal(point.books[0].files[0].playable, false, "点读文件不可直接播放");
-
     const book = buildMaterials(env.db, "book");
     assert.ok(book.stats.byRole.book >= 1, "有绘本正文");
   } finally {
@@ -207,6 +203,5 @@ test("配套资源：未知类型报错", () => {
 test("配套资源：每种类型都有对应的角色映射", () => {
   assert.deepEqual(KIND_ROLES.practice, ["worksheet", "workbook"]);
   assert.deepEqual(KIND_ROLES.guide, ["plan"]);
-  assert.deepEqual(KIND_ROLES.point, ["point"]);
   assert.ok(KIND_ROLES.book.includes("book"));
 });

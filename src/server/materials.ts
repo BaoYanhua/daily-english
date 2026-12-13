@@ -14,14 +14,13 @@ import { ROLE_LABEL } from "./razpack.ts";
  * 这样家长打开对应菜单，看到的就是这一类材料，而不是一堆混在一起的文件。
  */
 
-export type MaterialKind = "practice" | "guide" | "assessment" | "point" | "book";
+export type MaterialKind = "practice" | "guide" | "assessment" | "book";
 
 export const KIND_ROLES: Record<MaterialKind, string[]> = {
   book: ["book", "book_ds", "book_alt"],
   practice: ["worksheet", "workbook"],
   guide: ["plan"],
   assessment: ["passage", "record"],
-  point: ["point"],
 };
 
 export const KIND_LABEL: Record<MaterialKind, string> = {
@@ -29,7 +28,6 @@ export const KIND_LABEL: Record<MaterialKind, string> = {
   practice: "练习",
   guide: "教案",
   assessment: "测评",
-  point: "点读",
 };
 
 export interface MaterialFile {

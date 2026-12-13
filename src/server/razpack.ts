@@ -30,7 +30,6 @@ export const MATERIAL_ROLES = [
   "worksheet",
   "workbook",
   "plan",
-  "point",
   "passage",
   "record",
 ] as const;
@@ -44,7 +43,6 @@ export const ROLE_LABEL: Record<string, string> = {
   worksheet: "练习页",
   workbook: "练习册",
   plan: "教案",
-  point: "点读文件",
   passage: "测评短文",
   record: "跑读记录",
 };
@@ -53,7 +51,8 @@ export const ROLE_LABEL: Record<string, string> = {
 export function roleOf(file: string): MaterialRole | null {
   const f = file.toLowerCase();
 
-  if (f.endsWith(".kes")) return "point";
+  // 点读笔文件（.kes）不录入：电脑打不开，也没有展示价值
+  if (f.endsWith(".kes")) return null;
   if (!f.endsWith(".pdf")) return null;
 
   if (f.includes("_running_record")) return "record";
