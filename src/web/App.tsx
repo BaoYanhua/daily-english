@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { api, getPassword, setPassword } from "./api.ts";
 import type { TodayPayload } from "./api.ts";
 import HomeView from "./views/HomeView.tsx";
-import BrowseView from "./views/BrowseView.tsx";
+import ShelfView from "./views/ShelfView.tsx";
+import GrowthView from "./views/GrowthView.tsx";
 import ItemView from "./views/ItemView.tsx";
 
-type View = { t: "home" } | { t: "browse" } | { t: "item"; itemId: string };
+type View = { t: "home" } | { t: "shelf" } | { t: "growth" } | { t: "item"; itemId: string };
 
 export default function App() {
   const [view, setView] = useState<View>({ t: "home" });
@@ -70,15 +71,18 @@ export default function App() {
           loading={loading}
           error={error}
           onOpenItem={(itemId) => setView({ t: "item", itemId })}
-          onBrowse={() => setView({ t: "browse" })}
+          onBrowse={() => setView({ t: "shelf" })}
+          onGrowth={() => setView({ t: "growth" })}
           onToggle={(taskId, done) => void toggle(taskId, done)}
           onRetry={() => void loadToday()}
         />
       )}
 
-      {view.t === "browse" && (
-        <BrowseView onOpenItem={(itemId) => setView({ t: "item", itemId })} onBack={backToHome} />
+      {view.t === "shelf" && (
+        <ShelfView onOpenItem={(itemId) => setView({ t: "item", itemId })} onBack={backToHome} />
       )}
+
+      {view.t === "growth" && <GrowthView onBack={backToHome} />}
 
       {view.t === "item" && <ItemView itemId={view.itemId} onBack={backToHome} />}
 

@@ -6,6 +6,7 @@ interface Props {
   error: string | null;
   onOpenItem: (itemId: string) => void;
   onBrowse: () => void;
+  onGrowth: () => void;
   onToggle: (taskId: string, done: boolean) => void;
   onRetry: () => void;
 }
@@ -93,6 +94,7 @@ export default function HomeView({
   error,
   onOpenItem,
   onBrowse,
+  onGrowth,
   onToggle,
   onRetry,
 }: Props) {
@@ -156,7 +158,7 @@ export default function HomeView({
             </div>
           </div>
           <button className="btn" onClick={onBrowse}>
-            全部素材
+            书架
           </button>
         </div>
       )}
@@ -182,7 +184,10 @@ export default function HomeView({
 
       <div className="row" style={{ marginTop: 18 }}>
         <button className="btn" onClick={onBrowse}>
-          浏览全部素材
+          打开书架
+        </button>
+        <button className="btn" onClick={onGrowth}>
+          看看成长
         </button>
         <span className="saved-hint">每天 5 项，做完大约 15–20 分钟</span>
       </div>

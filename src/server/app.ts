@@ -9,6 +9,8 @@ import { ensureChild, listChildren } from "./children.ts";
 import { saveRecording, resolveRecording, listRecordings } from "./recordings.ts";
 import { buildToday, setTaskDone, autoTick, dateKey } from "../shared/compute.ts";
 import { SESSION_TO_TASK, isActiveTask } from "../shared/tasks.ts";
+import { buildShelf } from "./shelf.ts";
+import { buildWeek } from "./stats.ts";
 
 export interface AppOptions {
   db: DatabaseSync;
@@ -235,6 +237,17 @@ export function createApp(opts: AppOptions): http.Server {
         autoTick(db, child.id, SESSION_TO_TASK[kind as "read" | "listen" | "watch"]);
 
         return sendJson(res, 201, { ok: true, childId: child.id });
+      }
+
+      if (p === "/api/shelf" && method === "GET") {
+        const child = ensureChild(db, url.searchParams.get("childId"));
+        return sendJson(res, 200, buildShelf(db, child.id, child.level));
+      }
+
+      if (p === "/api/stats/week" && method === "GET") {
+        const child = ensureChild(db, url.searchParams.get("childId"));
+        const days = Number(url.searchParams.get("days") ?? 7);
+        return sendJson(res, 200, buildWeek(db, child.id, days));
       }
 
       /* ---------------- 今日任务台 ---------------- */

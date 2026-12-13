@@ -84,6 +84,54 @@ export interface RecordingRow {
   created_at: string;
 }
 
+export interface ShelfItem {
+  id: string;
+  title: string;
+  kind: string;
+  level: string | null;
+  finished: number;
+  play_count: number;
+  updated_at: string | null;
+  asset_count: number;
+  dueDays: number | null;
+}
+
+export interface ShelfGroup {
+  level: string | null;
+  label: string;
+  total: number;
+  finished: number;
+  mastered: number;
+  items: ShelfItem[];
+}
+
+export interface ShelfPayload {
+  groups: ShelfGroup[];
+  current: { level: string | null; label: string; total: number; finished: number } | null;
+  review: ShelfItem[];
+  totals: { items: number; finished: number; mastered: number };
+}
+
+export interface DayStat {
+  date: string;
+  done: number;
+  stars: number;
+  minutes: number;
+}
+
+export interface WeekStats {
+  days: DayStat[];
+  totals: {
+    doneTasks: number;
+    stars: number;
+    minutes: number;
+    activeDays: number;
+    byKind: { read: number; listen: number; watch: number };
+  };
+  streak: number;
+  bestDay: DayStat | null;
+}
+
 const PW_KEY = "els.password";
 
 export function getPassword(): string {
@@ -116,6 +164,8 @@ function postJson<T>(url: string, body: unknown, keepalive = false): Promise<T> 
 
 export const api = {
   today: () => req<TodayPayload>("/api/today"),
+  shelf: () => req<ShelfPayload>("/api/shelf"),
+  week: (days = 7) => req<WeekStats>("/api/stats/week?days=" + days),
   completeTask: (body: { task: string; done?: boolean; itemId?: string }) =>
     postJson<{ ok: boolean; task: TodayTask | null; stats: TodayStats }>("/api/today/complete", body),
 
