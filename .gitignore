@@ -12,3 +12,8 @@ media/
 *.log
 .DS_Store
 Thumbs.db
+
+# 调试临时文件
+_*.txt
+_*.png
+_*.mjs

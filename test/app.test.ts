@@ -233,6 +233,109 @@ test("媒体：不存在的 asset → 404", async () => {
   });
 });
 
+/* ---------------- 学习进度 ---------------- */
+
+const postJson = (url: string, body: unknown) =>
+  fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+test("bootstrap：自动建孩子并返回计数", async () => {
+  await withApp(async ({ base }) => {
+    const b = (await (await fetch(base + "/api/bootstrap")).json()) as {
+      child: { id: string; name: string };
+      children: unknown[];
+      counts: { items: number; assets: number };
+    };
+    assert.ok(b.child.id, "应自动创建一个孩子");
+    assert.equal(b.children.length, 1);
+    assert.equal(Number(b.counts.items), 1);
+    assert.equal(Number(b.counts.assets), 2);
+  });
+});
+
+test("进度：上报后可读回，重复上报只更新不新增", async () => {
+  await withApp(async ({ base }) => {
+    const r1 = await postJson(base + "/api/progress", { itemId: "it1", position: 42, countPlay: true });
+    assert.equal(r1.status, 200);
+    const p1 = (await r1.json()) as { position: number; play_count: number };
+    assert.equal(p1.position, 42);
+    assert.equal(p1.play_count, 1);
+
+    const r2 = await postJson(base + "/api/progress", { itemId: "it1", position: 90 });
+    const p2 = (await r2.json()) as { position: number; play_count: number };
+    assert.equal(p2.position, 90);
+    assert.equal(p2.play_count, 1, "不带 countPlay 不应增加播放次数");
+
+    const detail = (await (await fetch(base + "/api/items/it1")).json()) as {
+      progress: { position: number } | null;
+    };
+    assert.equal(detail.progress?.position, 90);
+  });
+});
+
+test("进度：finished 一旦置位不会被覆盖回 0", async () => {
+  await withApp(async ({ base }) => {
+    await postJson(base + "/api/progress", { itemId: "it1", position: 100, finished: true });
+    const back = await postJson(base + "/api/progress", { itemId: "it1", position: 10, finished: false });
+    const row = (await back.json()) as { finished: number };
+    assert.equal(row.finished, 1, "已读完的书不应被重新标记为未读完");
+  });
+});
+
+test("进度：不同孩子互相隔离", async () => {
+  await withApp(async ({ base, env }) => {
+    // 先让孩子 A 产生进度
+    await postJson(base + "/api/progress", { itemId: "it1", position: 30 });
+
+    // 再插入孩子 B，用 B 上报
+    env.db.prepare("INSERT INTO children (id, name) VALUES (?, ?)").run("c2", "二宝");
+    await postJson(base + "/api/progress", { itemId: "it1", position: 77, childId: "c2" });
+
+    const rows = env.db
+      .prepare("SELECT child_id, position FROM progress ORDER BY child_id")
+      .all() as Array<{ child_id: string; position: number }>;
+
+    assert.equal(rows.length, 2, "两个孩子各有一条进度");
+    const byChild = Object.fromEntries(rows.map((r) => [r.child_id, r.position]));
+    assert.equal(Object.values(byChild).sort().join(","), "30,77");
+  });
+});
+
+test("进度：不存在的条目返回 404", async () => {
+  await withApp(async ({ base }) => {
+    const r = await postJson(base + "/api/progress", { itemId: "nope", position: 1 });
+    assert.equal(r.status, 404);
+  });
+});
+
+test("学习流水：写入 sessions", async () => {
+  await withApp(async ({ base, env }) => {
+    const r = await postJson(base + "/api/sessions", { itemId: "it1", kind: "watch", minutes: 12 });
+    assert.equal(r.status, 201);
+    const row = env.db.prepare("SELECT kind, minutes FROM sessions WHERE item_id = ?").get("it1") as {
+      kind: string;
+      minutes: number;
+    };
+    assert.equal(row.kind, "watch");
+    assert.equal(Number(row.minutes), 12);
+  });
+});
+
+test("学习流水：非法 kind 回退为 watch，minutes 被夹紧", async () => {
+  await withApp(async ({ base, env }) => {
+    await postJson(base + "/api/sessions", { itemId: "it1", kind: "hack", minutes: 99999 });
+    const row = env.db.prepare("SELECT kind, minutes FROM sessions WHERE item_id = ?").get("it1") as {
+      kind: string;
+      minutes: number;
+    };
+    assert.equal(row.kind, "watch");
+    assert.equal(Number(row.minutes), 600);
+  });
+});
+
 /* ---------------- 鉴权 ---------------- */
 
 test("密码保护：无口令 401、错口令 401、对口令 200", async () => {

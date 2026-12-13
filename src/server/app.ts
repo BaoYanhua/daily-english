@@ -1,16 +1,18 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { resolveAssetPath, streamFile } from "./media.ts";
 import { mimeOf, joinInsideRoot } from "../shared/paths.ts";
+import { ensureChild, listChildren } from "./children.ts";
 
 export interface AppOptions {
   db: DatabaseSync;
   mediaRoot: string;
   /** 前端构建产物目录；为空则只提供 API */
   webDist?: string | null;
-  /** 设置了就要求请求头 x-app-password 匹配（单用户最省事） */
+  /** 设置了就要求请求头 x-app-password 匹配 */
   password?: string | null;
 }
 
@@ -31,13 +33,38 @@ function safeEq(a: string, b: string): boolean {
   return diff === 0;
 }
 
+function readJson(req: http.IncomingMessage, limit = 1_000_000): Promise<Record<string, unknown>> {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size > limit) {
+        reject(new Error("body too large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on("end", () => {
+      try {
+        const text = Buffer.concat(chunks).toString("utf8");
+        resolve(text ? (JSON.parse(text) as Record<string, unknown>) : {});
+      } catch {
+        reject(new Error("invalid json"));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
 function serveStatic(
   req: http.IncomingMessage,
   res: http.ServerResponse,
   dist: string,
   pathname: string
 ): void {
-  let rel = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+  const rel = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
 
   const tryFile = (r: string): string | null => {
     try {
@@ -60,7 +87,7 @@ function serveStatic(
 export function createApp(opts: AppOptions): http.Server {
   const { db, mediaRoot, webDist, password } = opts;
 
-  return http.createServer((req, res) => {
+  return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
       const p = url.pathname;
@@ -71,9 +98,33 @@ export function createApp(opts: AppOptions): http.Server {
         if (!safeEq(given, password)) return sendJson(res, 401, { error: "unauthorized" });
       }
 
+      /* ---------------- 基础 ---------------- */
+
       if (p === "/api/health") {
         return sendJson(res, 200, { ok: true, time: new Date().toISOString() });
       }
+
+      if (p === "/api/bootstrap" && method === "GET") {
+        const child = ensureChild(db, url.searchParams.get("childId"));
+        const count = (sql: string, ...args: Array<string | number>): number =>
+          Number((db.prepare(sql).get(...args) as { n: number }).n);
+
+        return sendJson(res, 200, {
+          child,
+          children: listChildren(db),
+          counts: {
+            series: count("SELECT COUNT(*) AS n FROM series"),
+            items: count("SELECT COUNT(*) AS n FROM items"),
+            assets: count("SELECT COUNT(*) AS n FROM assets"),
+            finished: count(
+              "SELECT COUNT(*) AS n FROM progress WHERE child_id = ? AND finished = 1",
+              child.id
+            ),
+          },
+        });
+      }
+
+      /* ---------------- 内容 ---------------- */
 
       if (p === "/api/series" && method === "GET") {
         const rows = db
@@ -120,16 +171,65 @@ export function createApp(opts: AppOptions): http.Server {
         if (!item) return sendJson(res, 404, { error: "item not found" });
 
         const assets = db
-          .prepare("SELECT id, item_id, rel_path, mime, size_bytes, role, duration_s FROM assets WHERE item_id = ? ORDER BY role")
+          .prepare(
+            "SELECT id, item_id, rel_path, mime, size_bytes, role, duration_s FROM assets WHERE item_id = ? ORDER BY role"
+          )
           .all(id);
 
-        const childId = url.searchParams.get("childId");
-        const progress = childId
-          ? db.prepare("SELECT * FROM progress WHERE child_id = ? AND item_id = ?").get(childId, id) ?? null
-          : null;
+        const child = ensureChild(db, url.searchParams.get("childId"));
+        const progress =
+          db.prepare("SELECT * FROM progress WHERE child_id = ? AND item_id = ?").get(child.id, id) ?? null;
 
-        return sendJson(res, 200, { item, assets, progress });
+        return sendJson(res, 200, { item, assets, progress, childId: child.id });
       }
+
+      /* ---------------- 学习进度 ---------------- */
+
+      if (p === "/api/progress" && method === "POST") {
+        const body = await readJson(req);
+        const child = ensureChild(db, body.childId as string | undefined);
+        const itemId = String(body.itemId ?? "");
+        if (!itemId) return sendJson(res, 400, { error: "itemId required" });
+
+        const exists = db.prepare("SELECT 1 AS x FROM items WHERE id = ?").get(itemId);
+        if (!exists) return sendJson(res, 404, { error: "item not found" });
+
+        const position = Math.max(0, Number(body.position ?? 0) || 0);
+        const finished = body.finished ? 1 : 0;
+        const bump = body.countPlay ? 1 : 0;
+
+        db.prepare(
+          `INSERT INTO progress (child_id, item_id, position, finished, play_count, updated_at)
+           VALUES (?, ?, ?, ?, ?, datetime('now'))
+           ON CONFLICT(child_id, item_id) DO UPDATE SET
+             position   = excluded.position,
+             finished   = MAX(progress.finished, excluded.finished),
+             play_count = progress.play_count + ?,
+             updated_at = datetime('now')`
+        ).run(child.id, itemId, position, finished, bump, bump);
+
+        const row = db
+          .prepare("SELECT * FROM progress WHERE child_id = ? AND item_id = ?")
+          .get(child.id, itemId);
+        return sendJson(res, 200, row);
+      }
+
+      if (p === "/api/sessions" && method === "POST") {
+        const body = await readJson(req);
+        const child = ensureChild(db, body.childId as string | undefined);
+        const minutes = Math.max(0, Math.min(600, Number(body.minutes ?? 0) || 0));
+        const kind = ["read", "listen", "watch"].includes(String(body.kind)) ? String(body.kind) : "watch";
+        const itemId = body.itemId ? String(body.itemId) : null;
+
+        db.prepare(
+          `INSERT INTO sessions (id, child_id, item_id, kind, started_at, minutes)
+           VALUES (?, ?, ?, ?, datetime('now'), ?)`
+        ).run(randomUUID(), child.id, itemId, kind, minutes);
+
+        return sendJson(res, 201, { ok: true, childId: child.id });
+      }
+
+      /* ---------------- 媒体 ---------------- */
 
       const mMedia = /^\/media\/([^/]+)$/.exec(p);
       if (mMedia && (method === "GET" || method === "HEAD")) {
@@ -145,8 +245,9 @@ export function createApp(opts: AppOptions): http.Server {
         return streamFile(req, res, abs, row.mime || mimeOf(abs));
       }
 
-      if (p.startsWith("/api/")) return sendJson(res, 404, { error: "not found" });
+      /* ---------------- 静态资源 ---------------- */
 
+      if (p.startsWith("/api/")) return sendJson(res, 404, { error: "not found" });
       if (webDist) return serveStatic(req, res, webDist, p);
 
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
