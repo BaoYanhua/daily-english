@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, recordingUrl } from "../api.ts";
-import type { AbilityPayload, CalendarPayload, RecordingRow, WeekStats } from "../api.ts";
+import type { AbilityPayload, CalendarPayload, RecordingRow, WeekStats, WeeklyReport } from "../api.ts";
 import Radar from "../components/Radar.tsx";
 
 const WEEKDAY = ["日", "一", "二", "三", "四", "五", "六"];
@@ -20,6 +20,10 @@ export default function GrowthView({ onBack }: { onBack: () => void }) {
   const [cal, setCal] = useState<CalendarPayload | null>(null);
   const [recs, setRecs] = useState<RecordingRow[]>([]);
   const [ability, setAbility] = useState<AbilityPayload | null>(null);
+  const [report, setReport] = useState<WeeklyReport | null>(null);
+  const [editingGoal, setEditingGoal] = useState(false);
+  const [gd, setGd] = useState(5);
+  const [gm, setGm] = useState(15);
   const [error, setError] = useState<string | null>(null);
 
   const now = new Date();
@@ -38,6 +42,14 @@ export default function GrowthView({ onBack }: { onBack: () => void }) {
     api
       .ability()
       .then(setAbility)
+      .catch(() => undefined);
+    api
+      .weekReport()
+      .then((r) => {
+        setReport(r);
+        setGd(r.goals.weeklyDays);
+        setGm(r.goals.dailyMinutes);
+      })
       .catch(() => undefined);
   }, []);
 
@@ -80,6 +92,91 @@ export default function GrowthView({ onBack }: { onBack: () => void }) {
         )}
       </div>
 
+      {report && (
+        <section className="report-card">
+          <div className="report-head">
+            <b>本周小结</b>
+            <button className="btn ghost" onClick={() => setEditingGoal((v) => !v)}>
+              {editingGoal ? "收起" : "设置目标"}
+            </button>
+          </div>
+
+          <p className="report-headline">{report.headline}</p>
+
+          <div className="report-bars">
+            <div>
+              <div className="saved-hint">
+                学习天数 {report.progress.activeDays} / {report.goals.weeklyDays}
+              </div>
+              <div className="bar">
+                <i style={{ width: report.progress.dayRatio + "%" }} />
+              </div>
+            </div>
+            <div>
+              <div className="saved-hint">
+                达标天数 {report.progress.metDays} / {report.goals.weeklyDays}（每天 {report.goals.dailyMinutes} 分钟）
+              </div>
+              <div className="bar">
+                <i style={{ width: report.progress.minuteRatio + "%" }} />
+              </div>
+            </div>
+          </div>
+
+          {report.highlights.length > 0 && (
+            <div className="tag-row" style={{ marginTop: 10 }}>
+              {report.highlights.map((h) => (
+                <span key={h} className="tag">
+                  {h}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {report.tips.length > 0 && (
+            <div className="report-tips">
+              {report.tips.map((tp) => (
+                <div key={tp}>💡 {tp}</div>
+              ))}
+            </div>
+          )}
+
+          {editingGoal && (
+            <div className="row" style={{ marginTop: 12 }}>
+              <label className="saved-hint">每周天数</label>
+              <input
+                type="number"
+                min={1}
+                max={7}
+                className="search"
+                style={{ marginBottom: 0, width: 80 }}
+                value={gd}
+                onChange={(e) => setGd(Number(e.target.value))}
+              />
+              <label className="saved-hint">每天分钟</label>
+              <input
+                type="number"
+                min={5}
+                max={120}
+                className="search"
+                style={{ marginBottom: 0, width: 90 }}
+                value={gm}
+                onChange={(e) => setGm(Number(e.target.value))}
+              />
+              <button
+                className="btn primary"
+                onClick={() => {
+                  void api.setGoals({ weeklyDays: gd, dailyMinutes: gm }).then((g) => {
+                    setReport((prev) => (prev ? { ...prev, goals: g } : prev));
+                    setEditingGoal(false);
+                  });
+                }}
+              >
+                保存
+              </button>
+            </div>
+          )}
+        </section>
+      )}
       {ability && (
         <>
           <h2 className="sec-title" style={{ marginTop: 4 }}>

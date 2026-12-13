@@ -171,6 +171,21 @@ export interface CoveragePayload {
   };
 }
 
+
+/* ---------------- 周目标 / 周报 ---------------- */
+
+export interface Goals {
+  weeklyDays: number;
+  dailyMinutes: number;
+}
+
+export interface WeeklyReport {
+  goals: Goals;
+  progress: { activeDays: number; dayRatio: number; totalMinutes: number; minuteRatio: number; metDays: number };
+  headline: string;
+  highlights: string[];
+  tips: string[];
+}
 /* ---------------- 能力画像 ---------------- */
 
 export interface AbilityPayload {
@@ -324,6 +339,15 @@ export const api = {
     }>("/api/assessment", body),
   latestAssessment: () => req<{ id: string; level: string; detail: unknown } | null>("/api/assessment"),
   ability: () => req<AbilityPayload>("/api/ability"),
+
+  goals: () => req<Goals>("/api/goals"),
+  setGoals: (body: Partial<Goals>) =>
+    req<Goals>("/api/goals", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  weekReport: () => req<WeeklyReport>("/api/report/week"),
   completeTask: (body: { task: string; done?: boolean; itemId?: string }) =>
     postJson<{ ok: boolean; task: TodayTask | null; stats: TodayStats }>("/api/today/complete", body),
 

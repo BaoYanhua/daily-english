@@ -1411,3 +1411,47 @@ iframe.pdf {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- 周报 ---------- */
+
+.report-card {
+  background: linear-gradient(180deg, #f4f8ff, #fff);
+  border: 1px solid #d8e3f8;
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  margin-bottom: 18px;
+}
+
+.report-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.report-headline {
+  font-size: 15px;
+  line-height: 1.7;
+  margin: 0 0 12px;
+  color: #1f2a44;
+}
+
+.report-bars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.report-tips {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #d8e3f8;
+  font-size: 13px;
+  line-height: 1.9;
+  color: #3a4256;
+}
+
+.report-tips div + div {
+  margin-top: 2px;
+}

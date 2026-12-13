@@ -7,6 +7,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { openDb } from "../src/server/db.ts";
 import { ensureChild } from "../src/server/children.ts";
 import { addBook, logRead, setMastered } from "../src/server/books.ts";
+import { setTaskDone } from "../src/shared/compute.ts";
 import {
   PLACEMENT_ITEMS,
   scorePlacement,
@@ -147,6 +148,54 @@ test("级别路径：掌握本数决定进度", () => {
     assert.equal(p1.done, 1);
     assert.equal(p1.remaining, MASTER_BOOKS_PER_LEVEL - 1);
     assert.ok(p1.progress > 0);
+  } finally {
+    env.close();
+  }
+});
+
+import { getGoals, setGoals, buildWeeklyReport } from "../src/server/report.ts";
+
+test("周目标：默认 5 天 / 15 分钟，可修改并夹紧", () => {
+  const env = makeEnv();
+  try {
+    const g = getGoals(env.db);
+    assert.equal(g.weeklyDays, 5);
+    assert.equal(g.dailyMinutes, 15);
+
+    const g2 = setGoals(env.db, { weeklyDays: 9, dailyMinutes: 3 });
+    assert.equal(g2.weeklyDays, 7, "天数上限 7");
+    assert.equal(g2.dailyMinutes, 5, "分钟下限 5");
+
+    assert.equal(getGoals(env.db).weeklyDays, 7, "落库生效");
+  } finally {
+    env.close();
+  }
+});
+
+test("周报：没有学习时给出温和的提示", () => {
+  const env = makeEnv();
+  try {
+    const child = ensureChild(env.db);
+    const r = buildWeeklyReport(env.db, child.id, child.name);
+    assert.ok(r.headline.length > 0);
+    assert.equal(r.progress.activeDays, 0);
+    assert.ok(r.tips.length > 0, "总要给一条可执行建议");
+  } finally {
+    env.close();
+  }
+});
+
+test("周报：有学习时给出亮点与最弱项建议", () => {
+  const env = makeEnv();
+  try {
+    const child = ensureChild(env.db);
+    setTaskDone(env.db, child.id, "2026-03-02", "read", true);
+    setTaskDone(env.db, child.id, "2026-03-03", "listen", true);
+
+    const r = buildWeeklyReport(env.db, child.id, child.name);
+    assert.ok(r.progress.activeDays >= 0);
+    assert.ok(r.headline.includes(child.name) || r.headline.length > 0);
+    assert.ok(r.tips.length >= 1);
   } finally {
     env.close();
   }

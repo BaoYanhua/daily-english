@@ -14,6 +14,7 @@ import { buildWeek, buildCalendar } from "./stats.ts";
 import { importV1 } from "./importV1.ts";
 import { buildCoverage } from "./coverage.ts";
 import { PLACEMENT_ITEMS, scorePlacement, saveAssessment, latestAssessment, buildAbility, buildLevelPath } from "./placement.ts";
+import { getGoals, setGoals, buildWeeklyReport } from "./report.ts";
 import {
   buildShelfBooks,
   addBook,
@@ -590,6 +591,21 @@ export function createApp(opts: AppOptions): http.Server {
             return r ? JSON.parse(r.detail) : null;
           })(),
         });
+      }
+      /* ---------------- 周目标 / 家长周报 ---------------- */
+
+      if (p === "/api/goals" && method === "GET") {
+        return sendJson(res, 200, getGoals(db));
+      }
+
+      if (p === "/api/goals" && method === "PUT") {
+        const body = await readJson(req);
+        return sendJson(res, 200, setGoals(db, { weeklyDays: Number(body.weeklyDays), dailyMinutes: Number(body.dailyMinutes) }));
+      }
+
+      if (p === "/api/report/week" && method === "GET") {
+        const child = ensureChild(db, url.searchParams.get("childId"));
+        return sendJson(res, 200, buildWeeklyReport(db, child.id, child.name));
       }
       /* ---------------- 今日任务台 ---------------- */
 
