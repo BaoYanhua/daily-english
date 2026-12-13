@@ -392,7 +392,8 @@ test("WebDAV：能解析 207 Multi-Status（含目录和文件）", () => {
 </D:multistatus>`;
 
   const entries = parseMultiStatus(xml, "/RAZ");
-  assert.equal(entries.length, 3);
+  // 传了 requestPath 后，目录自身那一条会被过滤掉
+  assert.equal(entries.length, 2);
 
   const book = entries.find((e) => e.name === "book.pdf")!;
   assert.ok(book);
@@ -416,4 +417,38 @@ test("WebDAV：解析不带命名空间前缀的响应", () => {
   assert.equal(entries.length, 1);
   assert.equal(entries[0].name, "a.txt");
   assert.equal(entries[0].size, 99);
+});
+
+test("WebDAV：文件名里的 & 会被 XML 反转义，路径不能带 &amp;", () => {
+  const xml = `<?xml version="1.0"?>
+<D:multistatus xmlns:D="DAV:">
+  <D:response>
+    <D:href>/RAZ/Fr%C3%A8re%20Jacques%20%26amp%3B%20Kids.mp4</D:href>
+    <D:propstat><D:prop><D:getcontentlength>100</D:getcontentlength><D:resourcetype/></D:prop></D:propstat>
+  </D:response>
+</D:multistatus>`;
+
+  const entries = parseMultiStatus(xml, "/RAZ");
+  assert.equal(entries.length, 1);
+  const p = entries[0].path;
+  assert.ok(!p.includes("&amp;"), "路径里不应残留 XML 实体: " + p);
+  assert.ok(p.includes("&"), "& 应被正确解码: " + p);
+  assert.ok(p.includes("Frère"), "URL 编码应被解码: " + p);
+});
+
+test("WebDAV：返回绝对路径，递归时可直接使用", () => {
+  const xml = `<multistatus xmlns="DAV:">
+  <response><href>/a/b/</href><propstat><prop><resourcetype><collection/></resourcetype></prop></propstat></response>
+</multistatus>`;
+  const entries = parseMultiStatus(xml, "/a");
+  assert.equal(entries[0].path, "/a/b", "必须是完整绝对路径");
+  assert.equal(entries[0].isDir, true);
+});
+
+test("WebDAV：解析带服务器路径前缀的 href", () => {
+  const xml = `<multistatus xmlns="DAV:">
+  <response><href>/dav/x.txt</href><propstat><prop><getcontentlength>5</getcontentlength><resourcetype/></prop></propstat></response>
+</multistatus>`;
+  const entries = parseMultiStatus(xml, "/dav", { urlPrefix: "/dav" });
+  assert.equal(entries[0].path, "/x.txt");
 });

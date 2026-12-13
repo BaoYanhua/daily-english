@@ -194,10 +194,23 @@ export interface LibrarySeries {
   kinds: string[];
 }
 
+export interface LibraryRoot {
+  id: string;
+  name: string;
+  path: string;
+  kind: string;
+  files: number;
+  bytes: number;
+  lastScanAt: string | null;
+  byCat: Array<{ id: string; n: number }>;
+  byKind: Array<{ id: string; n: number }>;
+}
+
 export interface LibraryPayload {
   series: LibrarySeries[];
   ungrouped: { files: number; byCat: Array<{ cat: string; n: number }> };
-  totals: { series: number; items: number; files: number; ungroupedFiles: number };
+  roots: LibraryRoot[];
+  totals: { series: number; items: number; files: number; ungroupedFiles: number; roots: number };
 }
 /* ---------------- 配套资源 ---------------- */
 

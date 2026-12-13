@@ -95,22 +95,39 @@ function requestOptions(cfg: NasConfig, remotePath: string, method: string, extr
   };
 }
 
-/** 从 WebDAV 的 207 XML 里解析条目（命名空间无关） */
-export function parseMultiStatus(xml: string, basePath: string): DavEntry[] {
+/**
+ * 从 WebDAV 的 207 XML 里解析条目（命名空间无关）。
+ *
+ * 返回的 path 一律是**服务器上的绝对路径**，这样 walk 递归时可以直接用。
+ * requestPath 用于识别并剔除「当前目录自身」那一条。
+ */
+export function parseMultiStatus(
+  xml: string,
+  requestPath: string,
+  opts: { includeSelf?: boolean; urlPrefix?: string } = {}
+): DavEntry[] {
   const out: DavEntry[] = [];
   const blocks = xml.match(/<[^>]*response[\s>][\s\S]*?<\/[^>]*response>/gi) ?? [];
+
+  const self = normalizePath(requestPath);
+  const prefix = (opts.urlPrefix ?? "").replace(/\/+$/, "");
 
   for (const block of blocks) {
     const hrefRaw = /<[^>]*href[^>]*>([\s\S]*?)<\/[^>]*href>/i.exec(block)?.[1] ?? "";
     if (!hrefRaw) continue;
-    const href = decodeURIComponent(hrefRaw.trim());
-    const isDir = /<[^>]*resourcetype[^>]*>[\s\S]*?collection/i.test(block);
-    const size = Number(/<[^>]*getcontentlength[^>]*>(\d+)</i.exec(block)?.[1] ?? 0);
-    const mtimeStr = /<[^>]*getlastmodified[^>]*>([\s\S]*?)</i.exec(block)?.[1] ?? "";
-    const mtime = mtimeStr ? Date.parse(mtimeStr) || null : null;
 
-    // 去掉 base 前缀，得到相对 basePath 的路径
-    let p = href;
+    // WebDAV 返回的是 XML，href 里的 & < > " 都被实体转义过（例如文件名含 & 会变成 &amp;）。
+    // 而且不同服务器处理顺序不同：有的先百分号编码再 XML 转义，有的反过来。
+    // 所以「反转义 → 解码 → 再反转义」兜住两种，否则路径对不上会 404。
+    const unescaped = unescapeXml(hrefRaw.trim());
+
+    let p: string;
+    try {
+      p = unescapeXml(decodeURIComponent(unescaped));
+    } catch {
+      p = unescaped;
+    }
+
     if (p.startsWith("http://") || p.startsWith("https://")) {
       try {
         p = new URL(p).pathname;
@@ -118,15 +135,47 @@ export function parseMultiStatus(xml: string, basePath: string): DavEntry[] {
         /* 保留原样 */
       }
     }
-    const normalizedBase = basePath.replace(/\/+$/, "");
-    if (normalizedBase && p.startsWith(normalizedBase)) p = p.slice(normalizedBase.length);
-    if (!p.startsWith("/")) p = "/" + p;
 
-    const name = p.replace(/\/+$/, "").split("/").pop() ?? "";
+    // 服务器地址若带路径前缀（如 http://nas/dav），要剥掉
+    if (prefix && p.startsWith(prefix)) p = p.slice(prefix.length);
+
+    p = normalizePath(p);
+    if (p === "/") continue; // 根自身
+
+    const name = p.split("/").pop() ?? "";
+    if (!name) continue;
+    if (!opts.includeSelf && p === self) continue; // 目录自身
+
+    const isDir = /<[^>]*resourcetype[^>]*>[\s\S]*?collection/i.test(block);
+    const size = Number(/<[^>]*getcontentlength[^>]*>(\d+)</i.exec(block)?.[1] ?? 0);
+    const mtimeStr = /<[^>]*getlastmodified[^>]*>([\s\S]*?)</i.exec(block)?.[1] ?? "";
+    const mtime = mtimeStr ? Date.parse(mtimeStr) || null : null;
+
     out.push({ name, path: p, isDir, size, mtime });
   }
 
   return out;
+}
+
+/** XML 实体反转义（WebDAV 的 href 是 XML 文本） */
+export function unescapeXml(s: string): string {
+  return s
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#x27;/g, "'")
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&"); // &amp; 必须最后处理，否则会把 &amp;lt; 错解成 <
+}
+
+/** 统一成「以 / 开头、无末尾斜杠」的形式；根保持 "/" */
+function normalizePath(p: string): string {
+  let s = String(p || "/").trim();
+  if (!s.startsWith("/")) s = "/" + s;
+  s = s.replace(/\/{2,}/g, "/");
+  s = s.replace(/\/+$/, "");
+  return s || "/";
 }
 
 export class WebDavClient {
@@ -170,13 +219,8 @@ export class WebDavClient {
       req.end();
     });
 
-    const entries = parseMultiStatus(xml, remotePath);
-    // 去掉「目录自己」那一条
-    const self = remotePath.replace(/\/+$/, "") || "/";
-    return entries.filter((e) => {
-      const p = e.path.replace(/\/+$/, "") || "/";
-      return p !== self;
-    });
+    const entries = parseMultiStatus(xml, remotePath, { urlPrefix: baseUrl(this.cfg).pathname });
+    return entries;
   }
 
   /** 取单个路径信息 */
@@ -211,7 +255,7 @@ export class WebDavClient {
     });
 
     if (!xml) return null;
-    const entries = parseMultiStatus(xml, "/");
+    const entries = parseMultiStatus(xml, remotePath, { includeSelf: true, urlPrefix: baseUrl(this.cfg).pathname });
     return entries[0] ?? null;
   }
 
@@ -239,25 +283,52 @@ export class WebDavClient {
     });
   }
 
-  /** 递归遍历整棵树（带数量上限，防止意外扫爆） */
-  async walk(rootPath: string, maxFiles = 50000, maxDepth = 12): Promise<Array<{ path: string; isDir: boolean; size: number; mtime: number | null }>> {
+  /**
+   * 递归遍历整棵树（带数量上限，防止意外扫爆）。
+   *
+   * WebDAV 每列一个目录都是一次网络往返，串行扫几千个目录会很慢，
+   * 所以按批并发（默认 8 路）。并发太高会把 NAS 打满，反而更慢。
+   */
+  async walk(
+    rootPath: string,
+    maxFiles = 50000,
+    maxDepth = 12,
+    concurrency = 8,
+    onProgress?: (found: number, dirsDone: number) => void
+  ): Promise<Array<{ path: string; isDir: boolean; size: number; mtime: number | null }>> {
     const out: Array<{ path: string; isDir: boolean; size: number; mtime: number | null }> = [];
     const queue: Array<{ p: string; depth: number }> = [{ p: rootPath, depth: 0 }];
+    let dirsDone = 0;
+    let firstError: unknown = null;
 
     while (queue.length && out.length < maxFiles) {
-      const { p, depth } = queue.shift()!;
-      let entries: DavEntry[];
-      try {
-        entries = await this.propfind(p, 1);
-      } catch (e) {
-        if (out.length === 0) throw e; // 根目录出错要报
-        continue;
+      const batch = queue.splice(0, concurrency);
+
+      const results = await Promise.all(
+        batch.map(async (item) => {
+          try {
+            const entries = await this.propfind(item.p, 1);
+            return { depth: item.depth, entries };
+          } catch (e) {
+            return { depth: item.depth, entries: [] as DavEntry[], error: e };
+          }
+        })
+      );
+
+      for (const r of results) {
+        dirsDone++;
+        if (r.error && !firstError) firstError = r.error;
+        for (const e of r.entries) {
+          if (out.length >= maxFiles) break;
+          out.push({ path: e.path, isDir: e.isDir, size: e.size, mtime: e.mtime });
+          if (e.isDir && r.depth < maxDepth) queue.push({ p: e.path, depth: r.depth + 1 });
+        }
       }
-      for (const e of entries) {
-        if (out.length >= maxFiles) break;
-        out.push({ path: e.path, isDir: e.isDir, size: e.size, mtime: e.mtime });
-        if (e.isDir && depth < maxDepth) queue.push({ p: e.path, depth: depth + 1 });
-      }
+
+      onProgress?.(out.length, dirsDone);
+
+      // 根目录就失败（一个条目都没拿到）说明认证或路径有问题，直接报错
+      if (firstError && dirsDone <= concurrency && out.length === 0) throw firstError;
     }
 
     return out;

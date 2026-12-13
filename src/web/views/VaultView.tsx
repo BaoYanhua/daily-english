@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, mediaUrl } from "../api.ts";
-import type { LibraryPayload, LibrarySeries, MaterialBook, MaterialsPayload } from "../api.ts";
+import type { LibraryPayload, LibraryRoot, LibrarySeries, MaterialBook, MaterialsPayload } from "../api.ts";
 
 const KIND_LABEL: Record<string, string> = {
   book: "绘本",
@@ -15,6 +15,46 @@ const KIND_ICON: Record<string, string> = {
   guide: "🧑‍🏫",
   assessment: "🎯",
 };
+
+const CAT_LABEL: Record<string, string> = {
+  raz: "RAZ",
+  ort: "牛津树",
+  heinemann: "海尼曼",
+  phonics: "自然拼读",
+  songs: "儿歌",
+  peppa: "小猪佩奇",
+  picture: "绘本",
+  redrocket: "红火箭",
+  bigcat: "大猫",
+  scholastic: "学乐",
+  chapter: "章节书",
+  natgeo: "国家地理",
+};
+
+const KIND_LABEL_FILE: Record<string, string> = {
+  video: "视频",
+  audio: "音频",
+  ebook: "电子书",
+  zip: "压缩包",
+  img: "图片",
+  doc: "文档",
+  other: "其他",
+};
+
+function catLabel(id: string): string {
+  return CAT_LABEL[id] ?? id;
+}
+
+function kindLabel(id: string): string {
+  return KIND_LABEL_FILE[id] ?? id;
+}
+
+function formatBytes(n: number): string {
+  if (n >= 1024 ** 4) return (n / 1024 ** 4).toFixed(1) + "TB";
+  if (n >= 1024 ** 3) return (n / 1024 ** 3).toFixed(1) + "GB";
+  if (n >= 1024 ** 2) return (n / 1024 ** 2).toFixed(0) + "MB";
+  return Math.max(1, Math.round(n / 1024)) + "KB";
+}
 
 const KIND_HINT: Record<string, string> = {
   book: "绘本正文，点开就能读",
@@ -91,17 +131,45 @@ function SeriesOverview({
         ))}
       </div>
 
-      {lib.ungrouped.files > 0 && (
+      {lib.roots.length > 0 && (
         <section className="vault-block" style={{ marginTop: 18 }}>
-          <h2 className="sec-title">未归类文件</h2>
+          <h2 className="sec-title">资源目录</h2>
           <p className="saved-hint" style={{ marginTop: -4 }}>
-            只扫描进资料库、还没导入成条目的原始文件（{lib.ungrouped.files} 个）。导入器认领后会自动归到对应系列。
+            已扫描的素材位置。极空间的资源可以直接在线播放，不用下载。
           </p>
-          <div className="tag-row">
-            {lib.ungrouped.byCat.map((c) => (
-              <span key={c.cat} className="tag">
-                {c.cat} {c.n}
-              </span>
+          <div className="series-grid">
+            {lib.roots.map((r) => (
+              <div key={r.id} className="series-card" style={{ cursor: "default" }}>
+                <div className="series-head">
+                  <b>{r.name}</b>
+                  <span className="tag">{r.kind === "webdav" ? "极空间" : r.kind === "local" ? "本地" : r.kind}</span>
+                </div>
+                <div className="series-nums">
+                  <span>
+                    <b>{r.files}</b> 文件
+                  </span>
+                  <span>
+                    <b>{formatBytes(r.bytes)}</b>
+                  </span>
+                </div>
+                <div className="series-levels">
+                  {r.byCat.map((c) => (
+                    <span key={c.id} className="tag lv">
+                      {catLabel(c.id)} {c.n}
+                    </span>
+                  ))}
+                </div>
+                <div className="series-kinds">
+                  {r.byKind.slice(0, 5).map((k) => (
+                    <span key={k.id} className="series-kind">
+                      {kindLabel(k.id)} {k.n}
+                    </span>
+                  ))}
+                </div>
+                <div className="saved-hint" style={{ fontSize: 11, wordBreak: "break-all" }}>
+                  {r.path}
+                </div>
+              </div>
             ))}
           </div>
         </section>

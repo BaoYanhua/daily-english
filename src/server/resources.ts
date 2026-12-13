@@ -174,7 +174,12 @@ function walkLocal(root: string): ScannedFile[] {
 
 async function walkWebdav(remoteRoot: string, nas: NasConfig): Promise<ScannedFile[]> {
   const client = new WebDavClient(nas);
-  const entries = await client.walk(remoteRoot, MAX_FILES, MAX_DEPTH);
+  const entries = await client.walk(remoteRoot, MAX_FILES, MAX_DEPTH, 8, (found, dirsDone) => {
+    // 每 50 个目录打一次进度，便于在服务日志里看扫描是否还在动
+    if (dirsDone % 50 === 0) {
+      console.log("  [NAS 扫描] 已处理 " + dirsDone + " 个目录，发现 " + found + " 项");
+    }
+  });
   const base = remoteRoot.replace(/\/+$/, "") || "/";
 
   const out: ScannedFile[] = [];

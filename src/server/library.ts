@@ -39,10 +39,24 @@ export interface LibraryUngrouped {
   byCat: Array<{ cat: string; n: number }>;
 }
 
+/** 资源目录（本地盘 / 极空间）：原始文件的容器 */
+export interface LibraryRoot {
+  id: string;
+  name: string;
+  path: string;
+  kind: string;
+  files: number;
+  bytes: number;
+  lastScanAt: string | null;
+  byCat: Array<{ id: string; n: number }>;
+  byKind: Array<{ id: string; n: number }>;
+}
+
 export interface LibraryPayload {
   series: LibrarySeries[];
   ungrouped: LibraryUngrouped;
-  totals: { series: number; items: number; files: number; ungroupedFiles: number };
+  roots: LibraryRoot[];
+  totals: { series: number; items: number; files: number; ungroupedFiles: number; roots: number };
 }
 
 /** 判断一条 asset 属于哪种材料大类 */
@@ -135,14 +149,43 @@ export function buildLibrary(db: DatabaseSync): LibraryPayload {
     (db.prepare("SELECT COUNT(*) AS n FROM assets").get() as { n: number }).n
   );
 
+  // 资源目录：每个已扫描的根（本地盘 / 极空间）汇总
+  const rootRows = db
+    .prepare("SELECT id, name, path, kind, last_scan_at FROM resource_roots ORDER BY created_at")
+    .all() as Array<{ id: string; name: string; path: string; kind: string; last_scan_at: string | null }>;
+
+  const roots: LibraryRoot[] = rootRows.map((r) => {
+    const cats = db
+      .prepare("SELECT cat AS id, COUNT(*) AS n FROM resources WHERE root_id = ? GROUP BY cat ORDER BY n DESC")
+      .all(r.id) as Array<{ id: string; n: number }>;
+    const kinds = db
+      .prepare("SELECT kind AS id, COUNT(*) AS n FROM resources WHERE root_id = ? GROUP BY kind ORDER BY n DESC")
+      .all(r.id) as Array<{ id: string; n: number }>;
+    const agg = db
+      .prepare("SELECT COUNT(*) AS n, COALESCE(SUM(size_bytes),0) AS b FROM resources WHERE root_id = ?")
+      .get(r.id) as { n: number; b: number };
+    return {
+      id: r.id,
+      name: r.name,
+      path: r.path,
+      kind: r.kind,
+      files: Number(agg.n),
+      bytes: Number(agg.b),
+      lastScanAt: r.last_scan_at,
+      byCat: cats.filter((c) => c.id !== "other"),
+      byKind: kinds.filter((k) => k.id !== "other"),
+    };
+  });
   return {
     series,
     ungrouped: { files: ungroupedFiles, byCat: ungroupedRows },
+    roots,
     totals: {
       series: series.length,
       items: series.reduce((n, s) => n + s.items, 0),
       files: totalFiles,
       ungroupedFiles,
+      roots: roots.length,
     },
   };
 }
