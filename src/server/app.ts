@@ -13,6 +13,7 @@ import { buildShelf } from "./shelf.ts";
 import { buildWeek, buildCalendar } from "./stats.ts";
 import { importV1 } from "./importV1.ts";
 import { buildCoverage } from "./coverage.ts";
+import { PLACEMENT_ITEMS, scorePlacement, saveAssessment, latestAssessment, buildAbility, buildLevelPath } from "./placement.ts";
 import {
   buildShelfBooks,
   addBook,
@@ -533,6 +534,62 @@ export function createApp(opts: AppOptions): http.Server {
       }
       if (p === "/api/coverage" && method === "GET") {
         return sendJson(res, 200, buildCoverage(db));
+      }
+      /* ---------------- 定级测评 / 能力画像 ---------------- */
+
+      if (p === "/api/placement/items" && method === "GET") {
+        return sendJson(res, 200, { items: PLACEMENT_ITEMS });
+      }
+
+      if (p === "/api/assessment" && method === "POST") {
+        const body = await readJson(req);
+        const child = ensureChild(db, body.childId as string | undefined);
+        const answers = Array.isArray(body.answers) ? body.answers : [];
+        const parsed = answers
+          .filter((a: unknown) => a && typeof a === "object")
+          .map((a: Record<string, unknown>) => ({
+            level: String(a.level ?? ""),
+            score: (Number(a.score) === 3 ? 3 : Number(a.score) === 2 ? 2 : 1) as 1 | 2 | 3,
+          }))
+          .filter((a: { level: string }) => PLACEMENT_ITEMS.some((it) => it.level === a.level));
+
+        if (!parsed.length) return sendJson(res, 400, { error: "no answers" });
+
+        const bp = (body.profile ?? {}) as Record<string, unknown>;
+        const profile = {
+          sightWords: bp.sightWords ? String(bp.sightWords) : undefined,
+          phonics: bp.phonics ? String(bp.phonics) : undefined,
+        };
+        const result = scorePlacement(parsed, profile as never);
+        const row = saveAssessment(db, child.id, result);
+
+        // 把推荐级别写回孩子档案
+        try {
+          db.prepare("UPDATE children SET level = ? WHERE id = ?").run(result.recommendedLevel, child.id);
+        } catch {
+          /* 忽略 */
+        }
+
+        return sendJson(res, 201, { id: row.id, ...result });
+      }
+
+      if (p === "/api/assessment" && method === "GET") {
+        const child = ensureChild(db, url.searchParams.get("childId"));
+        const row = latestAssessment(db, child.id);
+        return sendJson(res, 200, row ? { ...row, detail: JSON.parse(row.detail) } : null);
+      }
+
+      if (p === "/api/ability" && method === "GET") {
+        const child = ensureChild(db, url.searchParams.get("childId"));
+        return sendJson(res, 200, {
+          child,
+          ability: buildAbility(db, child.id),
+          path: buildLevelPath(db, child.id, child.level, child.target_level),
+          assessment: (() => {
+            const r = latestAssessment(db, child.id);
+            return r ? JSON.parse(r.detail) : null;
+          })(),
+        });
       }
       /* ---------------- 今日任务台 ---------------- */
 

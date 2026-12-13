@@ -8,6 +8,7 @@ import MapView from "./views/MapView.tsx";
 import CatalogView from "./views/CatalogView.tsx";
 import PhonicsView from "./views/PhonicsView.tsx";
 import SettingsView from "./views/SettingsView.tsx";
+import PlacementView from "./views/PlacementView.tsx";
 import GrowthView from "./views/GrowthView.tsx";
 import ItemView from "./views/ItemView.tsx";
 
@@ -30,6 +31,7 @@ function parseHash(): View {
   const h = location.hash.replace(/^#\/?/, "");
   if (h.startsWith("item/")) return { t: "item", itemId: decodeURIComponent(h.slice(5)) };
   const [tabId, sub] = h.split("/");
+  if (tabId === "placement") return { t: "tab", tab: "logs", sub: "placement" };
   const tab = MENU.find((t) => t.id === tabId);
   return { t: "tab", tab: tab ? tab.id : "today", sub: sub || undefined };
 }
@@ -198,7 +200,11 @@ export default function App() {
 
         {view.t === "tab" && view.tab === "map" && <MapView initialTab={view.sub} />}
 
-        {view.t === "tab" && view.tab === "logs" && <GrowthView onBack={backToToday} />}
+        {view.t === "tab" && view.tab === "logs" && view.sub === "placement" ? (
+          <PlacementView onDone={backToToday} />
+        ) : view.t === "tab" && view.tab === "logs" ? (
+          <GrowthView onBack={backToToday} />
+        ) : null}
 
         {view.t === "tab" && view.tab === "catalog" && <CatalogView />}
 

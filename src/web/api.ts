@@ -170,6 +170,36 @@ export interface CoveragePayload {
     classicsOwned: number;
   };
 }
+
+/* ---------------- 能力画像 ---------------- */
+
+export interface AbilityPayload {
+  child: ChildRow;
+  ability: {
+    scores: { listen: number; speak: number; read: number; word: number; phonics: number };
+    detail: {
+      listen: { days: number; minutes: number };
+      speak: { recordings: number };
+      read: { books: number; mastered: number; minutes: number };
+      word: { known: number; total: number };
+      phonics: { stagesDone: number; stages: number; wordsKnown: number; words: number };
+    };
+    weakest: string;
+    strongest: string;
+  };
+  path: {
+    current: string;
+    target: string;
+    need: number;
+    done: number;
+    remaining: number;
+    progress: number;
+  };
+  assessment: {
+    recommendedLevel: string;
+    focus: string[];
+  } | null;
+}
 /* ---------------- 书架（书本） ---------------- */
 
 export type BookStatus = "new" | "learning" | "due" | "solid" | "mastered";
@@ -276,6 +306,24 @@ export const api = {
   },
   resourceStats: () => req<ResourceStats>("/api/resources/stats"),
   coverage: () => req<CoveragePayload>("/api/coverage"),
+
+  /* 定级测评 / 能力画像 */
+  placementItems: () =>
+    req<{
+      items: Array<{ level: string; title: string; words: string[]; sentences: string[] }>;
+    }>("/api/placement/items"),
+  submitAssessment: (body: {
+    answers: Array<{ level: string; score: number }>;
+    profile?: { sightWords?: string; phonics?: string };
+  }) =>
+    postJson<{
+      recommendedLevel: string;
+      highestReadable: string;
+      focus: string[];
+      answers: Array<{ level: string; score: number }>;
+    }>("/api/assessment", body),
+  latestAssessment: () => req<{ id: string; level: string; detail: unknown } | null>("/api/assessment"),
+  ability: () => req<AbilityPayload>("/api/ability"),
   completeTask: (body: { task: string; done?: boolean; itemId?: string }) =>
     postJson<{ ok: boolean; task: TodayTask | null; stats: TodayStats }>("/api/today/complete", body),
 

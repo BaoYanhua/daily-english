@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, recordingUrl } from "../api.ts";
-import type { CalendarPayload, RecordingRow, WeekStats } from "../api.ts";
+import type { AbilityPayload, CalendarPayload, RecordingRow, WeekStats } from "../api.ts";
+import Radar from "../components/Radar.tsx";
 
 const WEEKDAY = ["日", "一", "二", "三", "四", "五", "六"];
 
@@ -18,6 +19,7 @@ export default function GrowthView({ onBack }: { onBack: () => void }) {
   const [stats, setStats] = useState<WeekStats | null>(null);
   const [cal, setCal] = useState<CalendarPayload | null>(null);
   const [recs, setRecs] = useState<RecordingRow[]>([]);
+  const [ability, setAbility] = useState<AbilityPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const now = new Date();
@@ -32,6 +34,10 @@ export default function GrowthView({ onBack }: { onBack: () => void }) {
     api
       .recordings()
       .then(setRecs)
+      .catch(() => undefined);
+    api
+      .ability()
+      .then(setAbility)
       .catch(() => undefined);
   }, []);
 
@@ -74,6 +80,70 @@ export default function GrowthView({ onBack }: { onBack: () => void }) {
         )}
       </div>
 
+      {ability && (
+        <>
+          <h2 className="sec-title" style={{ marginTop: 4 }}>
+            能力画像
+            <span className="saved-hint" style={{ fontWeight: 400 }}>
+              综合已有练习数据自动计算
+            </span>
+          </h2>
+          <div className="ability-grid">
+            <div className="ability-chart">
+              <Radar scores={ability.ability.scores} />
+            </div>
+            <div className="ability-side">
+              <div className="path-card">
+                <div className="path-head">
+                  <b>RAZ {ability.path.current}</b>
+                  <span className="saved-hint">
+                    {ability.path.remaining > 0
+                      ? "距离 " + ability.path.target + " 级还差 " + ability.path.remaining + " 本"
+                      : "已达成 " + ability.path.target + " 级门槛"}
+                  </span>
+                </div>
+                <div className="bar">
+                  <i style={{ width: ability.path.progress + "%" }} />
+                </div>
+                <div className="saved-hint" style={{ marginTop: 4 }}>
+                  本级别已掌握 {ability.path.done} / {ability.path.need} 本
+                </div>
+              </div>
+
+              <div className="ability-list">
+                <div>
+                  <span>最强</span>
+                  <b>{ability.ability.strongest === "listen" ? "听力" : ability.ability.strongest === "speak" ? "口语" : ability.ability.strongest === "read" ? "阅读" : ability.ability.strongest === "word" ? "词汇" : "拼读"}</b>
+                </div>
+                <div>
+                  <span>最弱</span>
+                  <b>{
+                    ability.ability.weakest === "listen" ? "听力" :
+                    ability.ability.weakest === "speak" ? "口语" :
+                    ability.ability.weakest === "read" ? "阅读" :
+                    ability.ability.weakest === "word" ? "词汇" : "拼读"
+                  }</b>
+                </div>
+              </div>
+
+              {ability.assessment?.focus?.length ? (
+                <div className="ability-focus">
+                  <div className="saved-hint">测评建议</div>
+                  <ul>
+                    {ability.assessment.focus.map((f) => (
+                      <li key={f}>{f}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              <button className="btn" onClick={() => { location.hash = "#/placement"; }}>
+                {ability.assessment ? "重新测评" : "做一次定级测评"}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
       {stats && t && (
         <>
           <div className="stat-cards">
