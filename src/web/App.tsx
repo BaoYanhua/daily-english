@@ -189,9 +189,7 @@ export default function App() {
           />
         )}
 
-        {view.t === "tab" && view.tab === "shelf" && (
-          <ShelfView onOpenItem={(itemId) => setView({ t: "item", itemId })} onBack={backToToday} />
-        )}
+        {view.t === "tab" && view.tab === "shelf" && <ShelfView onBack={backToToday} />}
 
         {view.t === "tab" && view.tab === "vault" && <VaultView onBack={backToToday} />}
 

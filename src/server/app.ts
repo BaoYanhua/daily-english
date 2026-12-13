@@ -13,6 +13,15 @@ import { buildShelf } from "./shelf.ts";
 import { buildWeek } from "./stats.ts";
 import { importV1 } from "./importV1.ts";
 import {
+  buildShelfBooks,
+  addBook,
+  addBulkBooks,
+  logRead,
+  setMastered,
+  removeBook,
+  suggestBooks,
+} from "./books.ts";
+import {
   buildCatalog,
   markCatalog,
   buildPhonics,
@@ -334,6 +343,70 @@ export function createApp(opts: AppOptions): http.Server {
         const file = resolveResourceFile(db, decodeURIComponent(mResFile[1]));
         if (!file) return sendJson(res, 404, { error: "resource not found" });
         return streamFile(req, res, file.absPath, mimeOf(file.absPath));
+      }
+
+      /* ---------------- 书架（实体书 / 任意书） ---------------- */
+
+      if (p === "/api/books" && method === "GET") {
+        const child = ensureChild(db, url.searchParams.get("childId"));
+        const data = buildShelfBooks(db, child.id);
+        return sendJson(res, 200, { ...data, suggest: suggestBooks(data.books) });
+      }
+
+      if (p === "/api/books" && method === "POST") {
+        const body = await readJson(req);
+        const child = ensureChild(db, body.childId as string | undefined);
+        try {
+          const row = addBook(db, child.id, {
+            title: String(body.title ?? ""),
+            level: body.level ? String(body.level) : null,
+            targetReads: Number(body.targetReads ?? 3),
+          });
+          return sendJson(res, 201, row);
+        } catch (e) {
+          return sendJson(res, 400, { error: (e as Error).message });
+        }
+      }
+
+      if (p === "/api/books/bulk" && method === "POST") {
+        const body = await readJson(req, 2_000_000);
+        const child = ensureChild(db, body.childId as string | undefined);
+        try {
+          return sendJson(res, 200, addBulkBooks(db, child.id, String(body.text ?? "")));
+        } catch (e) {
+          return sendJson(res, 400, { error: (e as Error).message });
+        }
+      }
+
+      const mBookRead = /^\/api\/books\/([^/]+)\/read$/.exec(p);
+      if (mBookRead && method === "POST") {
+        const body = await readJson(req);
+        const child = ensureChild(db, body.childId as string | undefined);
+        try {
+          logRead(db, child.id, decodeURIComponent(mBookRead[1]), Number(body.minutes ?? 10));
+          return sendJson(res, 200, buildShelfBooks(db, child.id));
+        } catch (e) {
+          return sendJson(res, 404, { error: (e as Error).message });
+        }
+      }
+
+      const mBookMastered = /^\/api\/books\/([^/]+)\/mastered$/.exec(p);
+      if (mBookMastered && method === "POST") {
+        const body = await readJson(req);
+        const child = ensureChild(db, body.childId as string | undefined);
+        try {
+          setMastered(db, child.id, decodeURIComponent(mBookMastered[1]), body.mastered !== false);
+          return sendJson(res, 200, buildShelfBooks(db, child.id));
+        } catch (e) {
+          return sendJson(res, 404, { error: (e as Error).message });
+        }
+      }
+
+      const mBook = /^\/api\/books\/([^/]+)$/.exec(p);
+      if (mBook && method === "DELETE") {
+        const child = ensureChild(db, url.searchParams.get("childId"));
+        const ok = removeBook(db, child.id, decodeURIComponent(mBook[1]));
+        return sendJson(res, ok ? 200 : 404, { ok });
       }
 
       /* ---------------- 经典书单 / 拼读 / 高频词 / 设置 ---------------- */

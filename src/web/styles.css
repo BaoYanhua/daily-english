@@ -1094,3 +1094,108 @@ iframe.pdf {
   color: #14743f;
   font-weight: 600;
 }
+
+/* ---------- 书架（书本） ---------- */
+
+.book-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.book {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.book.due {
+  border-color: #f3c98b;
+  background: #fffaf1;
+}
+
+.book.mastered {
+  opacity: 0.72;
+}
+
+.book-main {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.book-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.book-title b {
+  font-size: 14px;
+}
+
+.book-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+
+.overdue {
+  color: #c2410c;
+  font-weight: 600;
+}
+
+.dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e2e6ee;
+  display: inline-block;
+}
+
+.dots i.on {
+  background: var(--ok);
+}
+
+.tag.st-new {
+  background: #f0f2f6;
+  color: var(--muted);
+}
+
+.tag.st-learning {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.tag.st-due {
+  background: #fff1dd;
+  color: #b45309;
+}
+
+.tag.st-solid {
+  background: #eafaf0;
+  color: #14743f;
+}
+
+.tag.st-mastered {
+  background: #ede9fe;
+  color: #6d28d9;
+}

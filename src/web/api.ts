@@ -146,6 +146,30 @@ export interface ResourceStats {
   roots: Array<{ id: string; name: string; path: string; files: number; last_scan_at: string | null }>;
 }
 
+/* ---------------- 书架（书本） ---------------- */
+
+export type BookStatus = "new" | "learning" | "due" | "solid" | "mastered";
+
+export interface BookRow {
+  id: string;
+  title: string;
+  level: string | null;
+  target_reads: number;
+  mastered: number;
+  created_at: string;
+  readCount: number;
+  lastRead: string | null;
+  nextReview: string | null;
+  daysOverdue: number;
+  status: BookStatus;
+}
+
+export interface BooksPayload {
+  books: BookRow[];
+  stats: Record<BookStatus, number>;
+  suggest: BookRow[];
+}
+
 export interface DayStat {
   date: string;
   done: number;
@@ -287,6 +311,17 @@ export const api = {
       skippedLogs: number;
       error?: string;
     }>("/api/import/v1", { payload }),
+
+  /* 书架（书本 + 朗读记录） */
+  books: () => req<BooksPayload>("/api/books"),
+  addBook: (body: { title: string; level?: string | null; targetReads?: number }) =>
+    postJson<BookRow>("/api/books", body),
+  addBulkBooks: (text: string) => postJson<{ added: number; skipped: number }>("/api/books/bulk", { text }),
+  logRead: (id: string, minutes = 10) =>
+    postJson<BooksPayload>("/api/books/" + encodeURIComponent(id) + "/read", { minutes }),
+  setMastered: (id: string, mastered: boolean) =>
+    postJson<BooksPayload>("/api/books/" + encodeURIComponent(id) + "/mastered", { mastered }),
+  removeBook: (id: string) => req<{ ok: boolean }>("/api/books/" + encodeURIComponent(id), { method: "DELETE" }),
 };
 
 export function mediaUrl(assetId: string): string {
