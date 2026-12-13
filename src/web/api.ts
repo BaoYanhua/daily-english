@@ -251,6 +251,42 @@ export const api = {
 
   saveRecording: (body: { itemId?: string; label?: string; mime: string; dataUrl: string; dur: number }) =>
     postJson<RecordingRow>("/api/recordings", body),
+
+  /* 经典书单 / 拼读 / 高频词 / 设置 */
+  catalog: () =>
+    req<{ rows: CatalogRow[]; groups: Array<{ lv: string; n: number; bought: number }> }>("/api/catalog"),
+  markCatalog: (id: string, body: { bought?: boolean; ebookUrl?: string | null }) =>
+    postJson<{ ok: boolean }>("/api/catalog/" + encodeURIComponent(id) + "/mark", body),
+
+  phonics: () => req<PhonicsPayload>("/api/phonics"),
+  toggleStage: (id: string, done: boolean) =>
+    postJson<PhonicsPayload>("/api/phonics/" + encodeURIComponent(id) + "/toggle", { done }),
+  setPhonicsWord: (word: string, known: boolean) =>
+    postJson<{ ok: boolean }>("/api/phonics/word", { word, known }),
+
+  sight: () => req<SightPayload>("/api/sight"),
+  setSightWord: (word: string, known: boolean) =>
+    postJson<SightPayload>("/api/sight/word", { word, known }),
+
+  updateChild: (body: { name?: string; avatar?: string; level?: string; targetLevel?: string }) =>
+    req<ChildRow>("/api/child", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+
+  importV1: (payload: unknown) =>
+    postJson<{
+      books: number;
+      reads: number;
+      days: number;
+      phonicsStages: number;
+      phonicsWords: number;
+      sightWords: number;
+      marks: number;
+      skippedLogs: number;
+      error?: string;
+    }>("/api/import/v1", { payload }),
 };
 
 export function mediaUrl(assetId: string): string {
@@ -277,3 +313,39 @@ export function fmtBytes(n: number): string {
   }
   return v.toFixed(v < 10 && i > 0 ? 1 : 0) + " " + u[i];
 }
+
+/* ---------------- 经典书单 / 拼读 / 高频词 / 设置 ---------------- */
+
+export interface CatalogRow {
+  id: string;
+  lv: string;
+  cn: string;
+  en: string;
+  type: string;
+  note: string;
+  boughtAt: string | null;
+  ebookUrl: string | null;
+}
+
+export interface PhonicsStage {
+  id: string;
+  name: string;
+  en: string;
+  raz: string;
+  goal: string;
+  tip: string;
+  groups: Array<{ name: string; words: string[] }>;
+  done: boolean;
+  knownWords: string[];
+}
+
+export interface PhonicsPayload {
+  stages: PhonicsStage[];
+  stats: { total: number; done: number; words: number; knownWords: number };
+}
+
+export interface SightPayload {
+  groups: Array<{ name: string; words: Array<{ w: string; known: boolean }> }>;
+  stats: { total: number; known: number };
+}
+

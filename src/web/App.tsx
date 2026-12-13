@@ -5,6 +5,9 @@ import HomeView from "./views/HomeView.tsx";
 import ShelfView from "./views/ShelfView.tsx";
 import VaultView from "./views/VaultView.tsx";
 import MapView from "./views/MapView.tsx";
+import CatalogView from "./views/CatalogView.tsx";
+import PhonicsView from "./views/PhonicsView.tsx";
+import SettingsView from "./views/SettingsView.tsx";
 import GrowthView from "./views/GrowthView.tsx";
 import ItemView from "./views/ItemView.tsx";
 
@@ -35,25 +38,6 @@ function hashOf(v: View): string {
 }
 
 /** 还没实现的模块先给一个说明页，菜单点了有反馈 */
-function ComingSoon({ title, items }: { title: string; items: string[] }) {
-  return (
-    <>
-      <div className="topbar">
-        <h1>{title}</h1>
-      </div>
-      <div className="vault-block">
-        <p className="saved-hint" style={{ marginTop: 0 }}>
-          这个模块还没迁移完成，计划包含：
-        </p>
-        <ul style={{ margin: 0, paddingLeft: 20, fontSize: 13, lineHeight: 2, color: "#3a4256" }}>
-          {items.map((x) => (
-            <li key={x}>{x}</li>
-          ))}
-        </ul>
-      </div>
-    </>
-  );
-}
 
 export default function App() {
   const [view, setViewState] = useState<View>(() => parseHash());
@@ -215,26 +199,11 @@ export default function App() {
 
         {view.t === "tab" && view.tab === "logs" && <GrowthView onBack={backToToday} />}
 
-        {view.t === "tab" && view.tab === "catalog" && (
-          <ComingSoon
-            title="经典书单"
-            items={["73 套 RAZ 平行书单，按级别浏览", "标记已买 / 未买", "每套可存电子版链接", "一键加入我的书架"]}
-          />
-        )}
+        {view.t === "tab" && view.tab === "catalog" && <CatalogView />}
 
-        {view.t === "tab" && view.tab === "phonics" && (
-          <ComingSoon
-            title="拼读闯关"
-            items={["7 个阶段：26 字母音 → CVC → 字母组合 → 长元音", "词卡翻卡与发音", "阶段完成打卡", "跟读录音"]}
-          />
-        )}
+        {view.t === "tab" && view.tab === "phonics" && <PhonicsView />}
 
-        {view.t === "tab" && view.tab === "settings" && (
-          <ComingSoon
-            title="设置备份"
-            items={["孩子名字 / 头像 / 当前级别 / 目标级别", "每日目标时长", "导出全部数据为 JSON", "导入 v1 备份（把 103 本书、114 颗星迁过来）", "重置"]}
-          />
-        )}
+        {view.t === "tab" && view.tab === "settings" && <SettingsView />}
 
         {view.t === "item" && <ItemView itemId={view.itemId} onBack={backToToday} />}
 

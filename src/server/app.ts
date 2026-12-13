@@ -11,6 +11,17 @@ import { buildToday, setTaskDone, autoTick, dateKey } from "../shared/compute.ts
 import { SESSION_TO_TASK, isActiveTask } from "../shared/tasks.ts";
 import { buildShelf } from "./shelf.ts";
 import { buildWeek } from "./stats.ts";
+import { importV1 } from "./importV1.ts";
+import {
+  buildCatalog,
+  markCatalog,
+  buildPhonics,
+  toggleStage,
+  setPhonicsWord,
+  buildSight,
+  setSightWord,
+  updateChild,
+} from "./learn.ts";
 import {
   listRoots,
   addRoot,
@@ -323,6 +334,115 @@ export function createApp(opts: AppOptions): http.Server {
         const file = resolveResourceFile(db, decodeURIComponent(mResFile[1]));
         if (!file) return sendJson(res, 404, { error: "resource not found" });
         return streamFile(req, res, file.absPath, mimeOf(file.absPath));
+      }
+
+      /* ---------------- 经典书单 / 拼读 / 高频词 / 设置 ---------------- */
+
+      if (p === "/api/catalog" && method === "GET") {
+        return sendJson(res, 200, buildCatalog(db));
+      }
+
+      const mCatalog = /^\/api\/catalog\/([^/]+)\/mark$/.exec(p);
+      if (mCatalog && method === "POST") {
+        const body = await readJson(req);
+        try {
+          markCatalog(db, decodeURIComponent(mCatalog[1]), {
+            bought: body.bought === undefined ? undefined : !!body.bought,
+            ebookUrl:
+              body.ebookUrl === undefined ? undefined : body.ebookUrl ? String(body.ebookUrl) : null,
+          });
+          return sendJson(res, 200, { ok: true });
+        } catch (e) {
+          return sendJson(res, 404, { error: (e as Error).message });
+        }
+      }
+
+      if (p === "/api/phonics" && method === "GET") {
+        const child = ensureChild(db, url.searchParams.get("childId"));
+        return sendJson(res, 200, buildPhonics(db, child.id));
+      }
+
+      const mStage = /^\/api\/phonics\/([^/]+)\/toggle$/.exec(p);
+      if (mStage && method === "POST") {
+        const body = await readJson(req);
+        const child = ensureChild(db, body.childId as string | undefined);
+        try {
+          toggleStage(db, child.id, decodeURIComponent(mStage[1]), body.done !== false);
+          return sendJson(res, 200, buildPhonics(db, child.id));
+        } catch (e) {
+          return sendJson(res, 404, { error: (e as Error).message });
+        }
+      }
+
+      if (p === "/api/phonics/word" && method === "POST") {
+        const body = await readJson(req);
+        const child = ensureChild(db, body.childId as string | undefined);
+        try {
+          setPhonicsWord(db, child.id, String(body.word ?? ""), body.known !== false);
+          return sendJson(res, 200, { ok: true });
+        } catch (e) {
+          return sendJson(res, 400, { error: (e as Error).message });
+        }
+      }
+
+      if (p === "/api/sight" && method === "GET") {
+        const child = ensureChild(db, url.searchParams.get("childId"));
+        return sendJson(res, 200, buildSight(db, child.id));
+      }
+
+      if (p === "/api/sight/word" && method === "POST") {
+        const body = await readJson(req);
+        const child = ensureChild(db, body.childId as string | undefined);
+        try {
+          setSightWord(db, child.id, String(body.word ?? ""), body.known !== false);
+          return sendJson(res, 200, buildSight(db, child.id));
+        } catch (e) {
+          return sendJson(res, 400, { error: (e as Error).message });
+        }
+      }
+
+      if (p === "/api/child" && method === "PUT") {
+        const body = await readJson(req);
+        const child = ensureChild(db, body.childId as string | undefined);
+        try {
+          updateChild(db, child.id, {
+            name: body.name === undefined ? undefined : String(body.name),
+            avatar: body.avatar === undefined ? undefined : String(body.avatar),
+            level: body.level === undefined ? undefined : String(body.level),
+            targetLevel: body.targetLevel === undefined ? undefined : String(body.targetLevel),
+          });
+          return sendJson(res, 200, ensureChild(db, child.id));
+        } catch (e) {
+          return sendJson(res, 404, { error: (e as Error).message });
+        }
+      }
+
+      if (p === "/api/export" && method === "GET") {
+        const all = (sql: string): unknown[] => db.prepare(sql).all() as unknown[];
+        return sendJson(res, 200, {
+          app: "英语学习中心 v2",
+          exportedAt: new Date().toISOString(),
+          children: all("SELECT * FROM children"),
+          progress: all("SELECT * FROM progress"),
+          dayTasks: all("SELECT * FROM day_tasks"),
+          sessions: all("SELECT * FROM sessions"),
+          recordings: all("SELECT id, child_id, item_id, label, rel_path, dur_s, created_at FROM recordings"),
+          catalogMarks: all("SELECT * FROM catalog_marks"),
+          phonicsProgress: all("SELECT * FROM phonics_progress"),
+          phonicsWords: all("SELECT * FROM phonics_words"),
+          sightProgress: all("SELECT * FROM sight_progress"),
+          settings: all("SELECT * FROM app_settings"),
+        });
+      }
+
+      if (p === "/api/import/v1" && method === "POST") {
+        const body = await readJson(req, 8_000_000);
+        const child = ensureChild(db, body.childId as string | undefined);
+        try {
+          return sendJson(res, 200, importV1(db, child.id, body.payload ?? body));
+        } catch (e) {
+          return sendJson(res, 500, { error: (e as Error).message });
+        }
       }
 
       /* ---------------- 今日任务台 ---------------- */

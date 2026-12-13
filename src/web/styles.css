@@ -1071,3 +1071,26 @@ iframe.pdf {
     padding: 16px 14px 48px;
   }
 }
+
+/* ---------- 设置表单 ---------- */
+
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.form-row > label {
+  font-size: 13px;
+  color: var(--muted);
+  flex: 0 0 64px;
+}
+
+.word.known {
+  background: #eafaf0;
+  border-color: #bfe9d0;
+  color: #14743f;
+  font-weight: 600;
+}
