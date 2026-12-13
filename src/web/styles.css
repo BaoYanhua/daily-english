@@ -790,3 +790,284 @@ iframe.pdf {
   border-color: #cfdcff;
   font-weight: 600;
 }
+
+/* ============================================================
+ * 侧边栏布局（v1 风格：左菜单 + 右内容）
+ * ============================================================ */
+
+.shell {
+  display: flex;
+  min-height: 100vh;
+  align-items: flex-start;
+}
+
+.sidebar {
+  width: 236px;
+  flex: 0 0 236px;
+  background: #fff;
+  border-right: 1px solid var(--line);
+  padding: 18px 14px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  padding: 22px 28px 64px;
+  max-width: 1180px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 6px 0;
+}
+
+.brand-logo {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.brand-name {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.brand-sub {
+  font-size: 10px;
+  letter-spacing: 1.6px;
+  color: var(--muted);
+}
+
+.kid-card {
+  background: linear-gradient(180deg, #fff8ef, #fff);
+  border: 1px solid #f3e4cf;
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.kid-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kid-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid #f0e0c8;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+}
+
+.kid-name {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.kid-level {
+  font-size: 11px;
+  color: #b9832f;
+  background: #fff3df;
+  border-radius: 999px;
+  padding: 1px 8px;
+  display: inline-block;
+  margin-top: 2px;
+}
+
+.kid-stats {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: #6b5a3e;
+  flex-wrap: wrap;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 14px;
+  color: #3a4256;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.menu button:hover {
+  background: #f4f6fb;
+}
+
+.menu button.on {
+  background: var(--brand-soft);
+  border-color: #cfdcff;
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.menu-icon {
+  font-size: 16px;
+  width: 20px;
+  text-align: center;
+}
+
+/* ---------- 资源地图 ---------- */
+
+.raz-table {
+  display: grid;
+  gap: 6px;
+}
+
+.raz-row {
+  display: flex;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #fbfcfe;
+}
+
+.raz-code {
+  flex: 0 0 52px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--brand);
+  text-align: center;
+  line-height: 1.2;
+}
+
+.raz-main {
+  min-width: 0;
+}
+
+.raz-meta {
+  display: flex;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+
+.raz-s {
+  font-size: 13px;
+  margin: 4px 0 2px;
+}
+
+.raz-t {
+  font-size: 12px;
+  color: #4b5566;
+  line-height: 1.6;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.info-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: #fbfcfe;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.info-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.info-card b {
+  font-size: 14px;
+}
+
+.info-card p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #374050;
+}
+
+.info-card .muted {
+  color: var(--muted);
+}
+
+.word-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.word {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 9px;
+  padding: 7px 13px;
+  font-size: 14px;
+  min-width: 62px;
+}
+
+.word:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+/* ---------- 小屏：菜单变横向 ---------- */
+
+@media (max-width: 880px) {
+  .shell {
+    flex-direction: column;
+  }
+  .sidebar {
+    width: auto;
+    flex: none;
+    height: auto;
+    position: static;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 12px 12px 8px;
+    gap: 10px;
+  }
+  .kid-card {
+    display: none;
+  }
+  .menu {
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .menu button {
+    white-space: nowrap;
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+  .content {
+    padding: 16px 14px 48px;
+  }
+}
