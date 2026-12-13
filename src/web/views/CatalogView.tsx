@@ -10,6 +10,8 @@ export default function CatalogView() {
   const [q, setQ] = useState("");
   const [onlyUnbought, setOnlyUnbought] = useState(false);
   const [cov, setCov] = useState<CoveragePayload | null>(null);
+  const [added, setAdded] = useState<Record<string, boolean>>({});
+  const [msg, setMsg] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [urlDraft, setUrlDraft] = useState("");
 
@@ -38,6 +40,16 @@ export default function CatalogView() {
       return (r.cn + " " + r.en + " " + r.note).toLowerCase().includes(kw);
     });
   }, [rows, lv, q, onlyUnbought]);
+
+  async function addToShelf(r: CatalogRow) {
+    try {
+      await api.addBook({ title: r.cn, level: r.lv });
+      setAdded((prev) => ({ ...prev, [r.id]: true }));
+      setMsg("《" + r.cn + "》已加入书架");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   async function toggleBought(r: CatalogRow) {
     setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, boughtAt: x.boughtAt ? null : "pending" } : x)));
@@ -79,6 +91,7 @@ export default function CatalogView() {
       </div>
 
       {error && <div className="banner error">{error}</div>}
+      {msg && <div className="banner warn">{msg}</div>}
 
       <div className="row" style={{ marginBottom: 12 }}>
         <input
@@ -160,6 +173,9 @@ export default function CatalogView() {
                     }}
                   >
                     {r.ebookUrl ? "改链接" : "加电子版链接"}
+                  </button>
+                  <button className="btn ghost" disabled={!!added[r.id]} onClick={() => void addToShelf(r)}>
+                    {added[r.id] ? "已加入书架" : "加入书架"}
                   </button>
                 </div>
               )}

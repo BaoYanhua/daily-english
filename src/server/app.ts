@@ -23,6 +23,7 @@ import {
   setMastered,
   removeBook,
   suggestBooks,
+  setLastDifficulty,
 } from "./books.ts";
 import {
   buildCatalog,
@@ -350,10 +351,14 @@ export function createApp(opts: AppOptions): http.Server {
 
       /* ---------------- 书架（实体书 / 任意书） ---------------- */
 
+      const shelfPayload = (child: { id: string; level: string | null }) => {
+        const data = buildShelfBooks(db, child.id);
+        return { ...data, suggest: suggestBooks(data.books, 3, child.level) };
+      };
       if (p === "/api/books" && method === "GET") {
         const child = ensureChild(db, url.searchParams.get("childId"));
         const data = buildShelfBooks(db, child.id);
-        return sendJson(res, 200, { ...data, suggest: suggestBooks(data.books) });
+        return sendJson(res, 200, shelfPayload(child));
       }
 
       if (p === "/api/books" && method === "POST") {
@@ -386,20 +391,31 @@ export function createApp(opts: AppOptions): http.Server {
         const body = await readJson(req);
         const child = ensureChild(db, body.childId as string | undefined);
         try {
-          logRead(db, child.id, decodeURIComponent(mBookRead[1]), Number(body.minutes ?? 10));
-          return sendJson(res, 200, buildShelfBooks(db, child.id));
+          logRead(db, child.id, decodeURIComponent(mBookRead[1]), Number(body.minutes ?? 10), undefined, body.difficulty ? String(body.difficulty) : null);
+          return sendJson(res, 200, shelfPayload(child));
         } catch (e) {
           return sendJson(res, 404, { error: (e as Error).message });
         }
       }
 
+      const mBookDiff = /^\/api\/books\/([^/]+)\/difficulty$/.exec(p);
+      if (mBookDiff && method === "POST") {
+        const body = await readJson(req);
+        const child = ensureChild(db, body.childId as string | undefined);
+        try {
+          setLastDifficulty(db, child.id, decodeURIComponent(mBookDiff[1]), String(body.difficulty ?? ""));
+          return sendJson(res, 200, shelfPayload(child));
+        } catch (e) {
+          return sendJson(res, 404, { error: (e as Error).message });
+        }
+      }
       const mBookMastered = /^\/api\/books\/([^/]+)\/mastered$/.exec(p);
       if (mBookMastered && method === "POST") {
         const body = await readJson(req);
         const child = ensureChild(db, body.childId as string | undefined);
         try {
           setMastered(db, child.id, decodeURIComponent(mBookMastered[1]), body.mastered !== false);
-          return sendJson(res, 200, buildShelfBooks(db, child.id));
+          return sendJson(res, 200, shelfPayload(child));
         } catch (e) {
           return sendJson(res, 404, { error: (e as Error).message });
         }

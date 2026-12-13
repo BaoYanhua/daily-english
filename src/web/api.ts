@@ -231,6 +231,10 @@ export interface BookRow {
   nextReview: string | null;
   daysOverdue: number;
   status: BookStatus;
+  /** 关联的媒体条目：有值就能点开阅读 */
+  item_id?: string | null;
+  /** 最近一次阅读的难度感受 */
+  lastDifficulty?: "easy" | "right" | "hard" | "too_hard" | null;
 }
 
 export interface BooksPayload {
@@ -426,6 +430,8 @@ export const api = {
   addBulkBooks: (text: string) => postJson<{ added: number; skipped: number }>("/api/books/bulk", { text }),
   logRead: (id: string, minutes = 10) =>
     postJson<BooksPayload>("/api/books/" + encodeURIComponent(id) + "/read", { minutes }),
+  setDifficulty: (id: string, difficulty: string) =>
+    postJson<BooksPayload>("/api/books/" + encodeURIComponent(id) + "/difficulty", { difficulty }),
   setMastered: (id: string, mastered: boolean) =>
     postJson<BooksPayload>("/api/books/" + encodeURIComponent(id) + "/mastered", { mastered }),
   removeBook: (id: string) => req<{ ok: boolean }>("/api/books/" + encodeURIComponent(id), { method: "DELETE" }),

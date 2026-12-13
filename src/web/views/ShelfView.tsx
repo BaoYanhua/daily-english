@@ -29,7 +29,7 @@ function Dots({ n, total }: { n: number; total: number }) {
   );
 }
 
-export default function ShelfView({ onBack }: { onBack: () => void }) {
+export default function ShelfView({ onBack, onOpenItem }: { onBack: () => void; onOpenItem?: (itemId: string) => void }) {
   const [data, setData] = useState<BooksPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | BookStatus>("all");
@@ -39,6 +39,7 @@ export default function ShelfView({ onBack }: { onBack: () => void }) {
   const [level, setLevel] = useState("");
   const [bulk, setBulk] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+  const [pendingDiff, setPendingDiff] = useState<BookRow | null>(null);
 
   async function reload() {
     try {
@@ -66,6 +67,21 @@ export default function ShelfView({ onBack }: { onBack: () => void }) {
   async function doRead(b: BookRow) {
     try {
       setData(await api.logRead(b.id, 10));
+      setPendingDiff(b);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function rateDifficulty(b: BookRow, difficulty: string) {
+    try {
+      setData(await api.setDifficulty(b.id, difficulty));
+      setPendingDiff(null);
+      setMsg(
+        difficulty === "too_hard" || difficulty === "hard"
+          ? "记下了：这本书偏难，推荐里会往后退一退"
+          : "记下了：难度刚好或偏简单，之后会多推这类"
+      );
     } catch (e) {
       setError((e as Error).message);
     }
@@ -140,6 +156,26 @@ export default function ShelfView({ onBack }: { onBack: () => void }) {
       {error && <div className="banner error">{error}</div>}
       {msg && <div className="banner warn">{msg}</div>}
 
+      {pendingDiff && (
+        <div className="diff-bar">
+          <b>《{pendingDiff.title}》读起来怎么样？</b>
+          <div className="row">
+            {[
+              { v: "easy", t: "太简单了" },
+              { v: "right", t: "刚好" },
+              { v: "hard", t: "有点难" },
+              { v: "too_hard", t: "太难了" },
+            ].map((o) => (
+              <button key={o.v} className="chip" onClick={() => void rateDifficulty(pendingDiff, o.v)}>
+                {o.t}
+              </button>
+            ))}
+            <button className="btn ghost" onClick={() => setPendingDiff(null)}>
+              跳过
+            </button>
+          </div>
+        </div>
+      )}
       {showAdd === "one" && (
         <div className="vault-block">
           <h2 className="sec-title">添加一本书</h2>
@@ -232,11 +268,19 @@ export default function ShelfView({ onBack }: { onBack: () => void }) {
                     {b.lastRead && <span>上次 {b.lastRead}</span>}
                     {b.nextReview && <span>下次 {b.nextReview}</span>}
                     {b.daysOverdue > 0 && <span className="overdue">逾期 {b.daysOverdue} 天</span>}
+                    {b.lastDifficulty === "too_hard" && <span className="overdue">上次：太难</span>}
+                    {b.lastDifficulty === "hard" && <span className="overdue">上次：偏难</span>}
+                    {b.lastDifficulty === "easy" && <span style={{ color: "#14743f" }}>上次：太简单</span>}
                   </div>
                 </div>
                 <div className="row">
-                  <button className="btn primary" onClick={() => void doRead(b)}>
-                    读一遍
+                  {b.item_id && onOpenItem && (
+                    <button className="btn primary" onClick={() => onOpenItem(b.item_id!)}>
+                      去读
+                    </button>
+                  )}
+                  <button className={"btn" + (b.item_id ? " ghost" : " primary")} onClick={() => void doRead(b)}>
+                    记一遍
                   </button>
                   <button className="btn ghost" onClick={() => void toggleMastered(b)}>
                     {b.mastered ? "取消掌握" : "已掌握"}

@@ -1455,3 +1455,17 @@ iframe.pdf {
 .report-tips div + div {
   margin-top: 2px;
 }
+
+/* ---------- 难度反馈 ---------- */
+
+.diff-bar {
+  background: #fff8ef;
+  border: 1px solid #f3d9b5;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}

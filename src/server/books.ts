@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 export const REVIEW_GAPS = [1, 2, 4, 8, 16, 30];
 
 export type BookStatus = "new" | "learning" | "due" | "solid" | "mastered";
+export type Difficulty = "easy" | "right" | "hard" | "too_hard";
 
 export interface BookRow {
   id: string;
@@ -20,6 +21,8 @@ export interface BookRow {
   target_reads: number;
   mastered: number;
   created_at: string;
+  /** 关联的媒体条目（有就是可点开阅读的电子书） */
+  item_id?: string | null;
 }
 
 export interface BookView extends BookRow {
@@ -28,6 +31,8 @@ export interface BookView extends BookRow {
   nextReview: string | null;
   daysOverdue: number;
   status: BookStatus;
+  /** 最近一次阅读的难度感受（五手指法则数字化） */
+  lastDifficulty: Difficulty | null;
 }
 
 function dateKey(d = new Date()): string {
@@ -77,6 +82,17 @@ export function buildShelfBooks(
 
   const readMap = new Map(reads.map((r) => [r.book_id, r]));
 
+  // 每本书最近一次的难度感受
+  const diffs = db
+    .prepare(
+      `SELECT r.book_id, r.difficulty
+         FROM book_reads r JOIN books k ON k.id = r.book_id
+        WHERE k.child_id = ? AND r.difficulty IS NOT NULL
+          AND r.read_at = (SELECT MAX(x.read_at) FROM book_reads x WHERE x.book_id = r.book_id)`
+    )
+    .all(childId) as Array<{ book_id: string; difficulty: string }>;
+  const diffMap = new Map(diffs.map((d) => [d.book_id, d.difficulty as Difficulty]));
+
   const books: BookView[] = rows.map((b) => {
     const r = readMap.get(b.id);
     const readCount = Number(r?.n ?? 0);
@@ -97,6 +113,7 @@ export function buildShelfBooks(
       nextReview,
       daysOverdue,
       status: statusOf(b, readCount, nextReview, today),
+      lastDifficulty: diffMap.get(b.id) ?? null,
     };
   });
 
@@ -182,21 +199,48 @@ export function addBulkBooks(
 }
 
 /** 记录一次朗读 */
+const DIFFICULTIES: Difficulty[] = ["easy", "right", "hard", "too_hard"];
+
 export function logRead(
   db: DatabaseSync,
   childId: string,
   bookId: string,
   minutes = 10,
-  date = dateKey()
+  date = dateKey(),
+  difficulty?: string | null
 ): void {
   const owns = db.prepare("SELECT 1 AS x FROM books WHERE id = ? AND child_id = ?").get(bookId, childId);
   if (!owns) throw new Error("BOOK_NOT_FOUND");
-  db.prepare("INSERT INTO book_reads (id, book_id, read_at, minutes) VALUES (?, ?, ?, ?)").run(
-    randomUUID(),
-    bookId,
-    date,
-    Math.max(0, Math.min(120, Number(minutes) || 0))
-  );
+  const d = difficulty && DIFFICULTIES.includes(difficulty as Difficulty) ? difficulty : null;
+  db.prepare(
+    "INSERT INTO book_reads (id, book_id, read_at, minutes, difficulty) VALUES (?, ?, ?, ?, ?)"
+  ).run(randomUUID(), bookId, date, Math.max(0, Math.min(120, Number(minutes) || 0)), d);
+}
+
+/** 最近一次记录的难度感受（用于给反馈选择器确认） */
+export function setLastDifficulty(
+  db: DatabaseSync,
+  childId: string,
+  bookId: string,
+  difficulty: string
+): void {
+  const d = DIFFICULTIES.includes(difficulty as Difficulty) ? difficulty : null;
+  const owns = db.prepare("SELECT 1 AS x FROM books WHERE id = ? AND child_id = ?").get(bookId, childId);
+  if (!owns) throw new Error("BOOK_NOT_FOUND");
+
+  const last = db
+    .prepare(
+      "SELECT id FROM book_reads WHERE book_id = ? ORDER BY read_at DESC, id DESC LIMIT 1"
+    )
+    .get(bookId) as { id: string } | undefined;
+
+  if (last) {
+    db.prepare("UPDATE book_reads SET difficulty = ? WHERE id = ?").run(d, last.id);
+  } else {
+    db.prepare(
+      "INSERT INTO book_reads (id, book_id, read_at, minutes, difficulty) VALUES (?, ?, ?, 0, ?)"
+    ).run(randomUUID(), bookId, dateKey(), d);
+  }
 }
 
 export function setMastered(db: DatabaseSync, childId: string, bookId: string, mastered: boolean): void {
@@ -212,10 +256,24 @@ export function removeBook(db: DatabaseSync, childId: string, bookId: string): b
 }
 
 /** 今日选书建议：先到期复习（按逾期天数降序），再未读 */
-export function suggestBooks(books: BookView[], limit = 3): BookView[] {
+export function suggestBooks(books: BookView[], limit = 3, level?: string | null): BookView[] {
+  // 五手指法则：上次读着太吃力的书，暂时往后排
+  const penalty = (b: BookView) => (b.lastDifficulty === "too_hard" ? 1 : b.lastDifficulty === "hard" ? 0.5 : 0);
+
   const due = books
     .filter((b) => b.status === "due")
-    .sort((a, b) => b.daysOverdue - a.daysOverdue);
-  const fresh = books.filter((b) => b.status === "new");
+    .sort((a, b) => b.daysOverdue - a.daysOverdue || penalty(a) - penalty(b));
+
+  const fresh = books
+    .filter((b) => b.status === "new")
+    .sort((a, b) => {
+      if (level) {
+        const la = a.level === level ? 0 : 1;
+        const lb = b.level === level ? 0 : 1;
+        if (la !== lb) return la - lb;
+      }
+      return penalty(a) - penalty(b);
+    });
+
   return [...due, ...fresh].slice(0, limit);
 }

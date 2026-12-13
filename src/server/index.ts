@@ -8,13 +8,43 @@ const root = path.resolve(here, "../..");
 
 const PORT = Number(process.env.PORT ?? 8080);
 const DATA_DIR = process.env.DATA_DIR ?? path.join(root, "data");
-const MEDIA_ROOT = process.env.MEDIA_ROOT ?? path.join(root, "media");
 const WEB_DIST = process.env.WEB_DIST ?? path.join(root, "dist");
 const PASSWORD = process.env.APP_PASSWORD ?? null;
 
-fs.mkdirSync(MEDIA_ROOT, { recursive: true });
-
 const db = openDb(DATA_DIR);
+
+/**
+ * 素材根目录：
+ *   1) 环境变量 MEDIA_ROOT 优先（并写进库，方便下次不带环境变量启动）
+ *   2) 否则读库里的 app_settings.media_root
+ *   3) 都没有就用项目内 media/
+ *
+ * 之所以要存库：用户的真实素材常在 D:\英语资料 这种外部目录，
+ * 每次启动都敲环境变量不现实。
+ */
+function resolveMediaRoot(): string {
+  const fromEnv = process.env.MEDIA_ROOT;
+  const row = db.prepare("SELECT value FROM app_settings WHERE key = 'media_root'").get() as
+    | { value: string }
+    | undefined;
+
+  let dir = fromEnv ?? row?.value ?? path.join(root, "media");
+
+  if (fromEnv) {
+    db.prepare(
+      "INSERT INTO app_settings (key, value) VALUES ('media_root', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+    ).run(dir);
+  }
+
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+  } catch {
+    /* 外部盘不在线时不阻塞启动 */
+  }
+  return dir;
+}
+
+const MEDIA_ROOT = resolveMediaRoot();
 
 const webDist = fs.existsSync(path.join(WEB_DIST, "index.html")) ? WEB_DIST : null;
 
@@ -26,7 +56,7 @@ server.listen(PORT, () => {
   console.log("  ─────────────────────────────────");
   console.log("  服务    http://127.0.0.1:" + PORT + "/");
   console.log("  数据    " + DATA_DIR);
-  console.log("  素材    " + MEDIA_ROOT + "  (只读挂载)");
+  console.log("  素材    " + MEDIA_ROOT);
   console.log("  前端    " + (webDist ? webDist : "未构建（先跑 npm run build）"));
   console.log("  鉴权    " + (PASSWORD ? "已开启" : "未开启"));
   console.log("");
@@ -34,7 +64,11 @@ server.listen(PORT, () => {
 
 function shutdown(): void {
   server.close(() => {
-    try { db.close(); } catch { /* ignore */ }
+    try {
+      db.close();
+    } catch {
+      /* ignore */
+    }
     process.exit(0);
   });
 }
