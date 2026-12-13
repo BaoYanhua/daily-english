@@ -4,6 +4,7 @@
 # 但仓库自身的两个配置文件必须入库，否则克隆端拿不到行尾规则
 !.gitignore
 !.gitattributes
+!README.md
 
 !build/
 !英语学习中心/
