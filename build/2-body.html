@@ -1,0 +1,78 @@
+<body>
+<div class="app">
+
+  <!-- ============ 侧边栏 ============ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark">🌱</span>
+      <div><b>英语学习中心</b><small>Reading Hub</small></div>
+    </div>
+
+    <div class="kid-card">
+      <div class="kid-row">
+        <div class="kid-avatar" id="kidAvatar">🐰</div>
+        <div class="kid-meta">
+          <b id="kidName">小小读者</b>
+          <span class="badge badge-level" id="kidLevel">RAZ B</span>
+        </div>
+      </div>
+      <div class="kid-stats">
+        <span id="kidStreak">🔥 0 天</span>
+        <span id="kidStars">⭐ 0</span>
+        <span id="kidBooks">📚 0</span>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav">
+      <button class="nav-item is-active" data-view="today"><span>📅</span>今日任务</button>
+      <button class="nav-item" data-view="shelf"><span>📚</span>我的书架</button>
+      <button class="nav-item" data-view="catalog"><span>🗂️</span>经典书单</button>
+      <button class="nav-item" data-view="vault"><span>🗃️</span>资料库</button>
+      <button class="nav-item" data-view="map"><span>🗺️</span>资源地图</button>
+      <button class="nav-item" data-view="phonics"><span>🔤</span>拼读闯关</button>
+      <button class="nav-item" data-view="logs"><span>📈</span>记录统计</button>
+      <button class="nav-item" data-view="settings"><span>⚙️</span>设置备份</button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <button class="link-btn" id="btnQuickLog">＋ 快速记一笔</button>
+    </div>
+  </aside>
+
+  <!-- ============ 主区 ============ -->
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="viewTitle">今日任务</h1>
+        <p class="sub" id="viewSub">把今天该做的事变少，才能坚持得久</p>
+      </div>
+      <div class="topbar-right">
+        <button class="chip" id="chipStars" title="累计星星">⭐ 0</button>
+        <button class="chip chip-fire" id="chipStreak" title="连续打卡">🔥 0 天</button>
+        <button class="chip chip-hour" id="chipToday" title="今日学习分钟">⏱ 0 分钟</button>
+      </div>
+    </header>
+
+    <div class="views" id="views">
+      <section class="view is-active" data-view="today"><div id="view-today"></div></section>
+      <section class="view" data-view="shelf"><div id="view-shelf"></div></section>
+      <section class="view" data-view="catalog"><div id="view-catalog"></div></section>
+      <section class="view" data-view="vault"><div id="view-vault"></div></section>
+      <section class="view" data-view="map"><div id="view-map"></div></section>
+      <section class="view" data-view="phonics"><div id="view-phonics"></div></section>
+      <section class="view" data-view="logs"><div id="view-logs"></div></section>
+      <section class="view" data-view="settings"><div id="view-settings"></div></section>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal"><div class="modal-card" id="modalCard"></div></div>
+<canvas class="confetti" id="confetti"></canvas>
+<noscript>
+  <div style="padding:40px;text-align:center;font-size:15px">
+    这个页面需要开启 JavaScript 才能使用。请在浏览器设置里允许 JavaScript 后刷新。
+  </div>
+</noscript>
+
+<script>

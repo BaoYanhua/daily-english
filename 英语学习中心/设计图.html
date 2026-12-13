@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>英语学习中心 · 设计图</title>
+<style>
+:root{
+  --bg:#fbf6f0; --card:#fff; --ink:#2b2422; --ink2:#6b5d57; --muted:#a1908a;
+  --line:#eddfd2; --line2:#f5eae0;
+  --brand:#e9663f; --brand-soft:#fdeee7;
+  --green:#2f9e7e; --green-soft:#e6f6f0;
+  --blue:#4a7ec7; --blue-soft:#eaf1fb;
+  --gold:#d99a12; --gold-soft:#fdf3dc;
+  --purple:#8a6fc4; --purple-soft:#f1ecfb;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+  font-size:14px;line-height:1.65;
+  background-image:radial-gradient(700px 380px at 10% -6%,#fbe9de 0,transparent 60%),radial-gradient(600px 360px at 102% 2%,#e8f4ef 0,transparent 55%);
+  background-attachment:fixed;
+}
+.wrap{max-width:1120px;margin:0 auto;padding:38px 22px 90px}
+.doc-hd{padding:6px 0 22px;border-bottom:1px solid var(--line)}
+.doc-hd h1{font-size:29px;letter-spacing:-.6px;margin:0 0 6px}
+.doc-hd .meta{font-size:12.5px;color:var(--muted)}
+.doc-hd .lead{margin-top:14px;font-size:13.5px;color:var(--ink2);max-width:760px;line-height:1.8}
+.doc-nav{display:flex;flex-wrap:wrap;gap:7px;margin-top:18px}
+.doc-nav a{
+  font-size:12.5px;font-weight:600;color:var(--ink2);text-decoration:none;
+  padding:6px 12px;border-radius:9px;background:#fff;border:1px solid var(--line);
+}
+.doc-nav a:hover{color:var(--brand);border-color:#f2cdb8}
+
+section{margin-top:46px}
+h2{font-size:19px;letter-spacing:-.3px;margin:0 0 4px;display:flex;align-items:center;gap:9px}
+h2 .n{
+  display:grid;place-items:center;width:25px;height:25px;border-radius:8px;flex:none;
+  background:var(--brand);color:#fff;font-size:12.5px;font-weight:700;
+}
+.sub{font-size:12.5px;color:var(--muted);margin:0 0 18px 34px}
+
+/* ---------- 分层架构 ---------- */
+.band{
+  display:grid;grid-template-columns:118px 1fr;gap:12px;align-items:stretch;
+  margin-bottom:6px;
+}
+.band-lb{
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;
+  border-radius:11px;font-size:12.5px;font-weight:700;color:#fff;padding:8px 6px;text-align:center;
+}
+.band-lb small{font-size:10px;font-weight:500;opacity:.85;letter-spacing:.4px}
+.band-body{display:grid;gap:10px}
+.c2{grid-template-columns:repeat(2,1fr)}
+.c3{grid-template-columns:repeat(3,1fr)}
+.down{display:grid;place-items:center;height:22px;color:var(--muted);font-size:15px;margin-bottom:0}
+.node{
+  background:var(--card);border:1px solid var(--line);border-radius:11px;
+  padding:11px 13px;box-shadow:0 1px 2px rgba(72,48,34,.04);
+}
+.node b{display:block;font-size:13px;margin-bottom:3px}
+.node span{display:block;font-size:11.5px;color:var(--ink2);line-height:1.6}
+.node em{font-style:normal;color:var(--muted);font-size:10.5px}
+
+/* ---------- 视图拓扑 ---------- */
+.grid8{display:grid;grid-template-columns:repeat(4,1fr);gap:11px}
+.vcard{
+  background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px 13px;
+  box-shadow:0 1px 2px rgba(72,48,34,.04);display:flex;flex-direction:column;
+}
+.vcard h3{margin:0 0 2px;font-size:13.5px;display:flex;align-items:center;gap:6px}
+.vcard .tag{
+  font-size:10px;font-weight:700;padding:1px 7px;border-radius:99px;
+  background:var(--brand-soft);color:#b4562f;border:1px solid #f8d5c6;
+}
+.vcard ul{margin:7px 0 0;padding-left:0;list-style:none}
+.vcard li{font-size:11.5px;color:var(--ink2);line-height:1.65;padding-left:11px;position:relative}
+.vcard li::before{content:"";position:absolute;left:2px;top:8px;width:4px;height:4px;border-radius:50%;background:var(--line)}
+.vcard .dep{margin-top:9px;padding-top:7px;border-top:1px dashed var(--line2);font-size:10.5px;color:var(--muted)}
+
+/* ---------- 数据表 ---------- */
+.tcards{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
+.tcard{
+  background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px 13px;
+  border-top:3px solid var(--line);
+}
+.tcard.user{border-top-color:var(--brand)}
+.tcard.derived{border-top-color:var(--green)}
+.tcard.static{border-top-color:var(--blue)}
+.tcard h3{margin:0;font-size:13.5px;font-family:Consolas,monospace;letter-spacing:0}
+.tcard .kind{font-size:10.5px;color:var(--muted);margin:1px 0 8px}
+.tcard dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 9px}
+.tcard dt{font-size:11px;color:var(--ink2);font-family:Consolas,monospace}
+.tcard dd{margin:0;font-size:10.5px;color:var(--muted)}
+.tcard .rel{
+  margin-top:9px;padding-top:7px;border-top:1px dashed var(--line2);
+  font-size:10.5px;color:var(--green);line-height:1.6;
+}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin:14px 0 16px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:middle}
+
+/* ---------- 流程 ---------- */
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:nowrap}
+.step{
+  flex:1;background:var(--card);border:1px solid var(--line);border-radius:11px;
+  padding:11px 10px;min-width:0;
+}
+.step b{display:block;font-size:12.5px;margin-bottom:2px}
+.step span{display:block;font-size:10.8px;color:var(--muted);line-height:1.55}
+.arw{display:grid;place-items:center;width:26px;flex:none;color:var(--muted);font-size:15px}
+.loop{
+  margin-top:12px;border:1.5px dashed var(--line);border-radius:12px;padding:11px 14px;
+  font-size:12px;color:var(--ink2);background:rgba(255,255,255,.55);
+}
+.loop b{color:var(--brand)}
+
+/* ---------- 模块表 ---------- */
+table.mod{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--card);border-radius:12px;overflow:hidden}
+table.mod th{
+  text-align:left;font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.3px;
+  padding:9px 12px;background:#fffaf5;border-bottom:1px solid var(--line);
+}
+table.mod td{padding:8px 12px;border-bottom:1px solid var(--line2);vertical-align:top}
+table.mod tr:last-child td{border-bottom:none}
+table.mod code{font-family:Consolas,monospace;font-size:11.5px;color:#a1492a;background:#fdf3ec;padding:1px 5px;border-radius:5px}
+
+/* ---------- 路线 ---------- */
+.rm{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
+.rm .col{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:13px}
+.rm h3{margin:0 0 8px;font-size:13px;display:flex;align-items:center;gap:6px}
+.rm .p{font-size:10px;font-weight:800;padding:1px 7px;border-radius:99px;color:#fff}
+.p0{background:#c0392b}.p1{background:var(--gold)}.p2{background:var(--blue)}
+.rm ol{margin:0;padding-left:17px}
+.rm li{font-size:11.8px;color:var(--ink2);line-height:1.7;margin-bottom:5px}
+.rm li b{color:var(--ink)}
+
+footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);text-align:center}
+
+@media (max-width:900px){
+  .band{grid-template-columns:1fr}
+  .band-lb{flex-direction:row;gap:8px;padding:6px}
+  .grid8,.tcards,.rm{grid-template-columns:repeat(2,1fr)}
+  .c3{grid-template-columns:1fr}
+  .flow{flex-wrap:wrap;gap:8px}
+  .arw{width:100%;height:14px;transform:rotate(90deg)}
+}
+@media (max-width:560px){
+  .grid8,.tcards,.rm,.c2{grid-template-columns:1fr}
+}
+@media print{
+  body{background:#fff}
+  .doc-nav{display:none}
+  section{break-inside:avoid;page-break-inside:avoid}
+  .node,.vcard,.tcard,.step,.col{box-shadow:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="doc-hd">
+  <h1>英语学习中心 · 设计图</h1>
+  <div class="meta">v1.0 · 单文件离线应用 · 261 KB / 5,469 行 · 生成于 2026-12-13</div>
+  <p class="lead">
+    这份图对应的是<b>已经跑起来的实现</b>，不是设想稿。所有数字（15 个数据集、9 类用户数据、8 个视图、43 个动作、10 个构建分片）都来自源码统计，
+    用于后续改造时快速定位「改哪里、会影响谁」。
+  </p>
+  <nav class="doc-nav">
+    <a href="#arch">① 分层架构</a>
+    <a href="#sitemap">② 视图拓扑</a>
+    <a href="#data">③ 数据表模型</a>
+    <a href="#flow">④ 交互闭环</a>
+    <a href="#modules">⑤ 模块清单</a>
+    <a href="#roadmap">⑥ 改造路线</a>
+  </nav>
+</header>
+
+<!-- ============ ① 分层架构 ============ -->
+<section id="arch">
+  <h2><span class="n">1</span>分层架构</h2>
+  <p class="sub">依赖只向下，不能反向。改上层不动下层，是这套结构最重要的约束。</p>
+
+  <div class="band">
+    <div class="band-lb" style="background:var(--brand)">表现层<small>View</small></div>
+    <div class="band-body c3">
+      <div class="node"><b>index.html</b><span>单文件产物：<code>&lt;style&gt;</code> + <code>&lt;body&gt;</code> + 内联脚本</span></div>
+      <div class="node"><b>8 个视图模块</b><span>today / shelf / catalog / vault / map / phonics / logs / settings</span></div>
+      <div class="node"><b>样式与组件</b><span>CSS 变量 · 响应式断点 · card / btn / badge / wchip / res</span></div>
+    </div>
+  </div>
+  <div class="down">↓</div>
+
+  <div class="band">
+    <div class="band-lb" style="background:#e08a3c">交互层<small>Event</small></div>
+    <div class="band-body c3">
+      <div class="node"><b>事件委托</b><span>click → <code>[data-act]</code> · change → <code>[data-chg]</code> · Esc / 遮罩关闭</span></div>
+      <div class="node"><b>ACTIONS 注册表</b><span><code>ELS.act(name, fn)</code>，共 43 个动作</span></div>
+      <div class="node"><b>全局 UI 能力</b><span>openModal / toast / confetti / speak() / MediaRecorder</span></div>
+    </div>
+  </div>
+  <div class="down">↓</div>
+
+  <div class="band">
+    <div class="band-lb" style="background:var(--green)">状态层<small>State</small></div>
+    <div class="band-body c3">
+      <div class="node"><b>ELS.state（唯一数据源 S）</b><span>settings / books / logs / days / recs / checklist / ebookLinks / vault</span></div>
+      <div class="node"><b>commit()</b><span>所有写操作的唯一出口：save() + render()</span></div>
+      <div class="node"><b>持久化</b><span><code>localStorage["els_v1"]</code> · migrate() 兼容旧数据与导入</span></div>
+    </div>
+  </div>
+  <div class="down">↓</div>
+
+  <div class="band">
+    <div class="band-lb" style="background:var(--blue)">逻辑层<small>Logic</small></div>
+    <div class="band-body c3">
+      <div class="node"><b>纯函数，无副作用</b><span>日期与键 · 连续打卡 · 星星结算 · 统计汇总</span></div>
+      <div class="node"><b>业务算法</b><span>间隔复习 · 选书建议 · 清单解析 · 覆盖率匹配</span></div>
+      <div class="node"><b>可直接单测</b><span>在 Node 中加载，162 项数据断言依赖这一层</span></div>
+    </div>
+  </div>
+  <div class="down">↓</div>
+
+  <div class="band">
+    <div class="band-lb" style="background:var(--purple)">内容层<small>DATA</small></div>
+    <div class="band-body">
+      <div class="node"><b>DATA：15 个只读数据集，不写入任何用户存储</b>
+        <span>raz(29) · phonics(7) · sight(2) · mediaLevels(5) · route(4) · videos(22) · audios(21) · sites(13) · classics(66) · parallel(73) · ebookChannels(7) · resourceRules · taskTemplates(6) · tips(10)</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ② 视图拓扑 ============ -->
+<section id="sitemap">
+  <h2><span class="n">2</span>视图拓扑（站点地图）</h2>
+  <p class="sub">8 个视图共享同一个外壳，切换只替换中间容器，不刷新页面。</p>
+
+  <div class="band" style="grid-template-columns:1fr;margin-bottom:12px">
+    <div class="node" style="border-color:#f2d5c4;background:linear-gradient(160deg,#fffaf6,#fdeee6)">
+      <b>全局外壳（所有视图共有）</b>
+      <span>左侧导航 + 顶栏 KPI（⭐ 星星 / 🔥 连击 / ⏱ 今日分钟）+ 模态层 + Toast + 撒花画布</span>
+    </div>
+  </div>
+
+  <div class="grid8">
+    <div class="vcard">
+      <h3>今日任务 <span class="tag">默认页</span></h3>
+      <ul>
+        <li>4 个 KPI（完成度/连击/本周/星星）</li>
+        <li>6 项任务卡，点击即勾选</li>
+        <li>「今天读什么」按复习节奏推荐</li>
+        <li>7 天柱状图 + 家长锦囊</li>
+      </ul>
+      <div class="dep">读：days · logs · books · settings</div>
+    </div>
+    <div class="vcard">
+      <h3>我的书架</h3>
+      <ul>
+        <li>按级别排序，5 种状态筛选</li>
+        <li>读一遍 / 听读 / 录音 / 标记掌握</li>
+        <li>单本添加 · 批量导入 · 经典弹窗</li>
+      </ul>
+      <div class="dep">写：books · logs（经 logRead）</div>
+    </div>
+    <div class="vcard">
+      <h3>经典书单 <span class="tag">73 套</span></h3>
+      <ul>
+        <li>按 16 个 RAZ 档位分组</li>
+        <li>标记已买 / 未买 / 在书架 / 在线阅读</li>
+        <li>按级全选 · 一键加入书架</li>
+      </ul>
+      <div class="dep">写：checklist · books · ebookLinks</div>
+    </div>
+    <div class="vcard">
+      <h3>资料库</h3>
+      <ul>
+        <li>导入 filelist.txt / 粘贴路径</li>
+        <li>自动分类 + 抓级别 + 判类型</li>
+        <li>与书单/动画/音频做覆盖率分析</li>
+      </ul>
+      <div class="dep">写：vault</div>
+    </div>
+    <div class="vcard">
+      <h3>资源地图 <span class="tag">7 标签页</span></h3>
+      <ul>
+        <li>RAZ 阶梯 · 动画 · 音频</li>
+        <li>电子资源 · 免费站点</li>
+        <li>高频词 · 家长锦囊</li>
+      </ul>
+      <div class="dep">只读 DATA + settings 级别</div>
+    </div>
+    <div class="vcard">
+      <h3>拼读闯关</h3>
+      <ul>
+        <li>7 个阶段可展开</li>
+        <li>词卡点读（浏览器 TTS）</li>
+        <li>抽词卡练习 · 跟读录音</li>
+      </ul>
+      <div class="dep">写：phonics · phonicsWords</div>
+    </div>
+    <div class="vcard">
+      <h3>记录统计</h3>
+      <ul>
+        <li>14 天趋势 + 月历热力图</li>
+        <li>阅读明细表 · 录音档案</li>
+        <li>播放 / 删除录音</li>
+      </ul>
+      <div class="dep">读：logs · days · recs</div>
+    </div>
+    <div class="vcard">
+      <h3>设置备份</h3>
+      <ul>
+        <li>称呼 / 头像 / 级别 / 目标</li>
+        <li>每日时长 · 每本计分钟</li>
+        <li>导出 / 合并导入 / 覆盖导入 / 清空</li>
+      </ul>
+      <div class="dep">写：settings · meta；整体替换 S</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ③ 数据表模型 ============ -->
+<section id="data">
+  <h2><span class="n">3</span>数据表模型</h2>
+  <p class="sub">9 类用户数据（可变，存 localStorage）+ 1 个只读内容库。字段名与源码完全一致。</p>
+
+  <div class="legend">
+    <span><i style="background:var(--brand)"></i>用户写入</span>
+    <span><i style="background:var(--green)"></i>派生 / 索引</span>
+    <span><i style="background:var(--blue)"></i>只读内容</span>
+  </div>
+
+  <div class="tcards">
+    <div class="tcard user">
+      <h3>settings</h3>
+      <div class="kind">单例 · 全局配置</div>
+      <dl>
+        <dt>name</dt><dd>string 称呼</dd>
+        <dt>avatar</dt><dd>string emoji</dd>
+        <dt>level</dt><dd>RAZ 当前级别</dd>
+        <dt>targetLevel</dt><dd>RAZ 目标级别</dd>
+        <dt>dailyMinutes</dt><dd>number 每日目标</dd>
+        <dt>minPerBook</dt><dd>number 每本计分钟</dd>
+        <dt>startDate</dt><dd>YYYY-MM-DD</dd>
+      </dl>
+      <div class="rel">↳ 无外键（全局单例）</div>
+    </div>
+
+    <div class="tcard user">
+      <h3>books</h3>
+      <div class="kind">数组 · 书架书目</div>
+      <dl>
+        <dt>id</dt><dd>string 主键</dd>
+        <dt>title</dt><dd>string 书名</dd>
+        <dt>level</dt><dd>RAZ 码或 lv1–4</dd>
+        <dt>group</dt><dd>RAZ / 经典 / 平行书单</dd>
+        <dt>targetReads</dt><dd>number 目标遍数</dd>
+        <dt>mastered</dt><dd>boolean 已掌握</dd>
+        <dt>catalogId</dt><dd>string 来源书单 id</dd>
+      </dl>
+      <div class="rel">↳ catalogId → DATA.parallel.id</div>
+    </div>
+
+    <div class="tcard derived">
+      <h3>logs</h3>
+      <div class="kind">数组 · 阅读流水（唯一事实来源）</div>
+      <dl>
+        <dt>id</dt><dd>string 主键</dd>
+        <dt>date</dt><dd>YYYY-MM-DD</dd>
+        <dt>bookId</dt><dd>→ books.id</dd>
+        <dt>kind</dt><dd>read / listen</dd>
+        <dt>minutes</dt><dd>number</dd>
+        <dt>title / level</dt><dd>冗余快照</dd>
+      </dl>
+      <div class="rel">↳ 遍数、最后阅读日、复习日全部由它派生</div>
+    </div>
+
+    <div class="tcard user">
+      <h3>days</h3>
+      <div class="kind">对象 · 每日任务勾选</div>
+      <dl>
+        <dt>键</dt><dd>YYYY-MM-DD</dd>
+        <dt>done</dt><dd>{ listen, read, phonics, speak, video, sight }</dd>
+      </dl>
+      <div class="rel">↳ done 的键 → DATA.taskTemplates.id</div>
+    </div>
+
+    <div class="tcard user">
+      <h3>recs</h3>
+      <div class="kind">数组 · 跟读录音</div>
+      <dl>
+        <dt>id</dt><dd>string 主键</dd>
+        <dt>date</dt><dd>YYYY-MM-DD</dd>
+        <dt>label</dt><dd>string 录音来源</dd>
+        <dt>bookId</dt><dd>→ books.id（可空）</dd>
+        <dt>data</dt><dd>base64 data URL</dd>
+        <dt>dur / mime</dt><dd>秒 / 音频类型</dd>
+      </dl>
+      <div class="rel">↳ 上限 40 条 / 3.2MB，超出淘汰最旧</div>
+    </div>
+
+    <div class="tcard user">
+      <h3>checklist</h3>
+      <div class="kind">对象 · 书单购买标记</div>
+      <dl>
+        <dt>键</dt><dd>DATA.parallel.id</dd>
+        <dt>at</dt><dd>YYYY-MM-DD 标记日</dd>
+      </dl>
+      <div class="rel">↳ 值存在 = 已买</div>
+    </div>
+
+    <div class="tcard user">
+      <h3>ebookLinks</h3>
+      <div class="kind">对象 · 我的电子版链接</div>
+      <dl>
+        <dt>键</dt><dd>DATA.parallel.id</dd>
+        <dt>值</dt><dd>http(s) URL</dd>
+      </dl>
+      <div class="rel">↳ 用户自己的网盘 / 文档链接</div>
+    </div>
+
+    <div class="tcard user">
+      <h3>vault</h3>
+      <div class="kind">对象 · 资料库清单</div>
+      <dl>
+        <dt>items[]</dt><dd>path / name / ext</dd>
+        <dt></dt><dd>kind / cat / level</dd>
+        <dt>updatedAt</dt><dd>YYYY-MM-DD</dd>
+      </dl>
+      <div class="rel">↳ cat → DATA.resourceRules.categories.id</div>
+    </div>
+
+    <div class="tcard user">
+      <h3>phonics / phonicsWords / sight</h3>
+      <div class="kind">对象 · 拼读与高频词进度</div>
+      <dl>
+        <dt>phonics</dt><dd>{ stageId: { done } }</dd>
+        <dt>phonicsWords</dt><dd>{ word: true }</dd>
+        <dt>sight</dt><dd>{ word: true }</dd>
+      </dl>
+      <div class="rel">↳ 键来自 DATA.phonics / DATA.sight</div>
+    </div>
+  </div>
+
+  <div class="band" style="grid-template-columns:1fr;margin-top:12px">
+    <div class="node" style="border-color:#cfe0f5;background:var(--blue-soft)">
+      <b>只读内容库 DATA（不写入存储，随代码发布）</b>
+      <span>
+        <b>raz</b>(29 级) · <b>phonics</b>(7 阶段) · <b>sight</b>(92 词) · <b>mediaLevels</b>(5 级) · <b>route</b>(4 阶段路线图) ·
+        <b>videos</b>(22) · <b>audios</b>(21) · <b>sites</b>(13) · <b>classics</b>(66) · <b>parallel</b>(73) ·
+        <b>ebookChannels</b>(7) · <b>resourceRules</b> · <b>taskTemplates</b>(6) · <b>tips</b>(10)
+      </span>
+    </div>
+  </div>
+
+  <div class="loop" style="margin-top:14px">
+    <b>核心关系（1:N）</b>：books 1─N logs（bookId）｜logs N─1 days（按 date 归入当天）｜books N─1 parallel（catalogId）｜
+    recs N─1 books（bookId）｜days.done N─1 taskTemplates｜checklist / ebookLinks N─1 parallel。<br>
+    <b>关键设计</b>：阅读遍数、最后阅读日、复习到期日、累计星星<b>都不存字段</b>，全部从 logs 实时派生 —— 避免了两处数据打架。
+  </div>
+</section>
+
+<!-- ============ ④ 交互闭环 ============ -->
+<section id="flow">
+  <h2><span class="n">4</span>一次交互的数据闭环</h2>
+  <p class="sub">所有写操作只有一条路径：改 S → commit() → 落盘 + 重绘。没有第二条路，所以不会出现「改了没存」。</p>
+
+  <div class="flow">
+    <div class="step"><b>① 用户操作</b><span>点按钮 / 勾任务 / 输入</span></div>
+    <div class="arw">→</div>
+    <div class="step"><b>② 事件委托</b><span><code>[data-act]</code> 命中最近的元素</span></div>
+    <div class="arw">→</div>
+    <div class="step"><b>③ ACTIONS</b><span>按动作名取函数并执行</span></div>
+    <div class="arw">→</div>
+    <div class="step"><b>④ 改写 ELS.state</b><span>只改内存对象 S</span></div>
+    <div class="arw">→</div>
+    <div class="step"><b>⑤ commit()</b><span>唯一写出口</span></div>
+    <div class="arw">→</div>
+    <div class="step"><b>⑥ save()</b><span>防抖 60ms → localStorage</span></div>
+  </div>
+
+  <div class="loop" style="margin-top:14px">
+    <b>↩ 同时 render()</b>：commit() 之后会重绘当前视图 ——
+    <b>视图函数</b>读取 S + DATA，返回 HTML 字符串 → 赋给 <code>innerHTML</code> → 新 DOM 上带新的 <code>data-act</code> → 重新进入 ①。
+    这就是整个应用「无框架却像有框架」的原因：状态单向流动，视图是状态的纯映射。
+  </div>
+
+  <div class="loop" style="margin-top:10px">
+    <b>⚠ 改造时的两条铁律</b>：① 不要在 action 里直接改 localStorage 或 DOM，一律走 commit()；
+    ② 不要在 Logic 里访问 DOM 或 localStorage，否则 162 项单测会失效。
+  </div>
+</section>
+
+<!-- ============ ⑤ 模块清单 ============ -->
+<section id="modules">
+  <h2><span class="n">5</span>模块清单（构建分片）</h2>
+  <p class="sub">源码在 <code>build/</code>，按下列顺序拼成单文件；改完跑 <code>node build.js</code> 重新生成。</p>
+
+  <table class="mod">
+    <thead><tr><th style="width:26%">分片</th><th style="width:12%">行数</th><th>职责</th><th style="width:22%">改动影响面</th></tr></thead>
+    <tbody>
+      <tr><td><code>1-head.html</code></td><td>625</td><td>CSS 变量、组件样式、响应式与打印样式</td><td>全局外观</td></tr>
+      <tr><td><code>2-body.html</code></td><td>77</td><td>外壳骨架：侧边栏、顶栏、8 个视图容器、模态/Toast/撒花</td><td>加视图要动这里</td></tr>
+      <tr><td><code>3-data.js</code></td><td>900</td><td>15 个静态数据集（内容运营的主战场）</td><td>只影响展示内容</td></tr>
+      <tr><td><code>4-logic.js</code></td><td>624</td><td>纯函数：日期、复习、统计、解析、匹配</td><td>改算法要同步改单测</td></tr>
+      <tr><td><code>5-core.js</code></td><td>853</td><td>状态、存储、迁移、事件、录音、朗读、渲染调度</td><td>风险最高，改动需回归</td></tr>
+      <tr><td><code>6-shared-actions.js</code></td><td>84</td><td>跨视图共用的书本/录音动作</td><td>书架、书单、今日</td></tr>
+      <tr><td><code>7-view-today.js</code></td><td>241</td><td>今日任务 + 快速记一笔</td><td>首页</td></tr>
+      <tr><td><code>8-view-shelf.js</code></td><td>319</td><td>书架、批量导入、经典书单弹窗</td><td>书架</td></tr>
+      <tr><td><code>9-view-map.js</code></td><td>517</td><td>资源地图 7 个标签页 + 电子资源</td><td>资源库</td></tr>
+      <tr><td><code>10-view-phonics.js</code></td><td>188</td><td>拼读 7 阶段、词卡、抽卡闯关</td><td>拼读</td></tr>
+      <tr><td><code>11-view-logs.js</code></td><td>145</td><td>趋势、日历、明细、录音档案</td><td>统计</td></tr>
+      <tr><td><code>12-view-settings.js</code></td><td>182</td><td>设置、备份、说明</td><td>设置</td></tr>
+      <tr><td><code>12b-view-catalog.js</code></td><td>280</td><td>经典书单：已买标记、加入书架</td><td>书单</td></tr>
+      <tr><td><code>12c-view-vault.js</code></td><td>359</td><td>资料库：导入、分析、明细</td><td>资料库</td></tr>
+      <tr><td><code>13-boot.js</code></td><td>28</td><td>启动与错误兜底</td><td>极少改</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ ⑥ 改造路线 ============ -->
+<section id="roadmap">
+  <h2><span class="n">6</span>改造路线建议</h2>
+  <p class="sub">按「收益 ÷ 风险」排序。P0 是现在就该处理的，P2 是想大改时才动。</p>
+
+  <div class="rm">
+    <div class="col">
+      <h3><span class="p p0">P0</span>技术债 / 稳定性</h3>
+      <ol>
+        <li><b>单文件 261 KB 已到极限</b>：再往里加功能，编辑和排查都会变慢。建议拆成多文件 + 简单打包。</li>
+        <li><b>录音占 localStorage</b>：40 条约 3.2MB，接近 5MB 上限。应迁到 IndexedDB。</li>
+        <li><b>没有退路</b>：删除书、清空标记、覆盖导入都是不可撤销的，建议加「最近一次操作可撤销」。</li>
+        <li><b>无多孩子支持</b>：settings 是单例，二宝长大要全员改造。</li>
+      </ol>
+    </div>
+    <div class="col">
+      <h3><span class="p p1">P1</span>功能增强</h3>
+      <ol>
+        <li><b>打印周报</b>：本周读了什么、几遍、连击，A4 一页贴冰箱。</li>
+        <li><b>生词本</b>：阅读中记词 → 自动生成复习卡（复用现有 TTS）。</li>
+        <li><b>资料库联动</b>：命中书单的条目直接「加入书架」，不必手点。</li>
+        <li><b>点读音频对接</b>：把 vault 里的 .dab/.dp 映射到书目，形成「点读包清单」。</li>
+      </ol>
+    </div>
+    <div class="col">
+      <h3><span class="p p2">P2</span>架构升级</h3>
+      <ol>
+        <li><b>加路由</b>：现在刷新会回到「今日任务」，深链接做不到。</li>
+        <li><b>PWA</b>：加 manifest + Service Worker，可装到桌面、真离线。</li>
+        <li><b>多端同步</b>：需要后端或网盘同步，会打破「纯离线」前提。</li>
+        <li><b>语音评测</b>：需联网 API，与当前定位冲突，建议单独开关。</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<footer>
+  英语学习中心 · 设计图 v1.0 · 数据来自源码统计（build/ 目录）<br>
+  配套文档：设计说明书.md（含完整字段表、算法说明、扩展步骤）
+</footer>
+
+</div>
+</body>
+</html>
