@@ -1469,3 +1469,29 @@ iframe.pdf {
   gap: 8px;
   font-size: 14px;
 }
+
+/* ---------- 侧边栏分组 ---------- */
+
+.menu-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+
+.menu-group-label {
+  font-size: 11px;
+  color: #9aa2b1;
+  letter-spacing: 0.5px;
+  padding: 4px 12px 2px;
+}
+
+@media (max-width: 880px) {
+  .menu-group {
+    flex-direction: row;
+    margin-bottom: 0;
+  }
+  .menu-group-label {
+    display: none;
+  }
+}

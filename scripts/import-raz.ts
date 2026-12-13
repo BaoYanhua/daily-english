@@ -12,7 +12,7 @@
  */
 import path from "node:path";
 import { openDb } from "../src/server/db.ts";
-import { scanRazPack, importRazBooks } from "../src/server/razpack.ts";
+import { scanRazPack, importRazBooks, ROLE_LABEL } from "../src/server/razpack.ts";
 import { addRoot, scanRoot } from "../src/server/resources.ts";
 import { ensureChild } from "../src/server/children.ts";
 
@@ -63,13 +63,19 @@ for (const b of books) {
     totalAssets++;
   }
 }
+const groups: Record<string, number> = {};
+for (const b of books) groups[b.group] = (groups[b.group] ?? 0) + 1;
 
 console.log("  识别到 " + books.length + " 本书 / " + totalAssets + " 个文件");
-console.log("  载体构成: " + Object.entries(roleCount).map(([k, v]) => k + ":" + v).join("  "));
+console.log("  分组:   " + Object.entries(groups).map(([k, v]) => k + ":" + v).join("  "));
+console.log("  材料:   " + Object.entries(roleCount)
+  .sort((a, b) => b[1] - a[1])
+  .map(([k, v]) => (ROLE_LABEL[k] ?? k) + ":" + v)
+  .join("  "));
 console.log("");
 console.log("  前 8 本：");
 for (const b of books.slice(0, 8)) {
-  const main = b.assets.find((a) => a.role === "pdf");
+  const main = b.assets.find((a) => a.role === "book");
   console.log("    · " + b.title.padEnd(24) + (main ? path.basename(main.rel) : "（无正文 PDF）"));
 }
 if (books.length > 8) console.log("    … 还有 " + (books.length - 8) + " 本");

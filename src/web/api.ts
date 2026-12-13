@@ -172,6 +172,31 @@ export interface CoveragePayload {
 }
 
 
+
+/* ---------------- 配套资源 ---------------- */
+
+export interface MaterialFile {
+  assetId: string;
+  role: string;
+  roleLabel: string;
+  file: string;
+  relPath: string;
+  size: number;
+  playable: boolean;
+}
+
+export interface MaterialBook {
+  itemId: string;
+  title: string;
+  level: string | null;
+  files: MaterialFile[];
+}
+
+export interface MaterialsPayload {
+  kind: string;
+  books: MaterialBook[];
+  stats: { books: number; files: number; byRole: Record<string, number> };
+}
 /* ---------------- 周目标 / 周报 ---------------- */
 
 export interface Goals {
@@ -325,6 +350,7 @@ export const api = {
   },
   resourceStats: () => req<ResourceStats>("/api/resources/stats"),
   coverage: () => req<CoveragePayload>("/api/coverage"),
+  materials: (kind: string) => req<MaterialsPayload>("/api/materials?kind=" + encodeURIComponent(kind)),
 
   /* 定级测评 / 能力画像 */
   placementItems: () =>

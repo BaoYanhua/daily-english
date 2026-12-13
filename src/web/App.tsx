@@ -9,22 +9,47 @@ import CatalogView from "./views/CatalogView.tsx";
 import PhonicsView from "./views/PhonicsView.tsx";
 import SettingsView from "./views/SettingsView.tsx";
 import PlacementView from "./views/PlacementView.tsx";
+import MaterialsView from "./views/MaterialsView.tsx";
 import GrowthView from "./views/GrowthView.tsx";
 import ItemView from "./views/ItemView.tsx";
 
-type Tab = "today" | "shelf" | "catalog" | "vault" | "map" | "phonics" | "logs" | "settings";
+type Tab =
+  | "today" | "shelf" | "phonics"
+  | "vault" | "practice" | "guide" | "assessment" | "point"
+  | "catalog" | "map" | "logs" | "settings";
 type View = { t: "tab"; tab: Tab; sub?: string } | { t: "item"; itemId: string };
 
-const MENU: Array<{ id: Tab; icon: string; label: string }> = [
-  { id: "today", icon: "📅", label: "今日任务" },
-  { id: "shelf", icon: "📚", label: "我的书架" },
-  { id: "catalog", icon: "🗂️", label: "经典书单" },
-  { id: "vault", icon: "🗃️", label: "资料库" },
-  { id: "map", icon: "🗺️", label: "资源地图" },
-  { id: "phonics", icon: "🔤", label: "拼读闯关" },
-  { id: "logs", icon: "📊", label: "记录统计" },
-  { id: "settings", icon: "⚙️", label: "设置备份" },
+const MENU_GROUPS: Array<{ label: string; items: Array<{ id: Tab; icon: string; label: string }> }> = [
+  {
+    label: "每天",
+    items: [
+      { id: "today", icon: "📅", label: "今日任务" },
+      { id: "shelf", icon: "📚", label: "我的书架" },
+      { id: "phonics", icon: "🔤", label: "拼读闯关" },
+    ],
+  },
+  {
+    label: "配套资源",
+    items: [
+      { id: "vault", icon: "🗃️", label: "资料库" },
+      { id: "practice", icon: "✏️", label: "配套练习" },
+      { id: "guide", icon: "🧑‍🏫", label: "家长导读" },
+      { id: "assessment", icon: "🎯", label: "测评材料" },
+      { id: "point", icon: "🖊️", label: "点读资源" },
+    ],
+  },
+  {
+    label: "更多",
+    items: [
+      { id: "catalog", icon: "🗂️", label: "经典书单" },
+      { id: "map", icon: "🗺️", label: "资源地图" },
+      { id: "logs", icon: "📊", label: "记录统计" },
+      { id: "settings", icon: "⚙️", label: "设置备份" },
+    ],
+  },
 ];
+
+const MENU = MENU_GROUPS.flatMap((g) => g.items);
 
 /** 极简 hash 路由：刷新不会回首页，也能直接分享某个页面 */
 function parseHash(): View {
@@ -165,15 +190,20 @@ export default function App() {
         )}
 
         <nav className="menu">
-          {MENU.map((m) => (
-            <button
-              key={m.id}
-              className={activeTab === m.id && view.t === "tab" ? "on" : ""}
-              onClick={() => goTab(m.id)}
-            >
-              <span className="menu-icon">{m.icon}</span>
-              {m.label}
-            </button>
+          {MENU_GROUPS.map((g) => (
+            <div key={g.label} className="menu-group">
+              <div className="menu-group-label">{g.label}</div>
+              {g.items.map((m) => (
+                <button
+                  key={m.id}
+                  className={activeTab === m.id && view.t === "tab" ? "on" : ""}
+                  onClick={() => goTab(m.id)}
+                >
+                  <span className="menu-icon">{m.icon}</span>
+                  {m.label}
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
       </aside>
@@ -199,6 +229,10 @@ export default function App() {
         )}
 
         {view.t === "tab" && view.tab === "vault" && <VaultView onBack={backToToday} />}
+
+        {view.t === "tab" && (view.tab === "practice" || view.tab === "guide" || view.tab === "assessment" || view.tab === "point") && (
+          <MaterialsView kind={view.tab} />
+        )}
 
         {view.t === "tab" && view.tab === "map" && <MapView initialTab={view.sub} />}
 

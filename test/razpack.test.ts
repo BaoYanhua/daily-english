@@ -8,6 +8,7 @@ import { openDb } from "../src/server/db.ts";
 import { ensureChild } from "../src/server/children.ts";
 import { prettyTitle, scanRazPack, importRazBooks } from "../src/server/razpack.ts";
 import { buildShelfBooks } from "../src/server/books.ts";
+import { buildMaterials, KIND_ROLES } from "../src/server/materials.ts";
 
 function makeEnv(): { root: string; db: DatabaseSync; close: () => void } {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "els-raz-"));
@@ -71,9 +72,9 @@ test("解析：识别书目录，跳过双面版，标出载体角色", () => {
     assert.ok(animals);
 
     const roles = animals.assets.map((a) => a.role).sort();
-    assert.deepEqual(roles, ["pdf", "plan", "point", "workbook", "worksheet"], "双面版被跳过");
+    assert.deepEqual(roles, ["book", "book_ds", "plan", "point", "workbook", "worksheet"], "双面版单独归类");
 
-    const main = animals.assets.find((a) => a.role === "pdf")!;
+    const main = animals.assets.find((a) => a.role === "book")!;
     assert.ok(main.rel.endsWith("_clr.pdf"), "正文取彩色版");
     assert.ok(main.rel.startsWith("AA pack/"), "路径相对素材根");
   } finally {
@@ -127,7 +128,7 @@ test("入库：同时进书架，且关联到可读条目", () => {
     importRazBooks(env.db, "raz-aa", "RAZ AA", books, child.id);
 
     const shelf = buildShelfBooks(env.db, child.id);
-    assert.equal(shelf.books.length, 3, "书架能看到 3 本");
+    assert.equal(shelf.books.length, 2, "书架 2 本（Benchmark 测评书不进书架）");
     assert.ok(shelf.books.every((b) => !!b.item_id), "每本都关联了媒体条目");
   } finally {
     env.close();
@@ -148,7 +149,7 @@ test("入库幂等：重复导入不产生重复数据", () => {
     const items = env.db.prepare("SELECT COUNT(*) AS n FROM items").get() as { n: number };
     const bks = env.db.prepare("SELECT COUNT(*) AS n FROM books").get() as { n: number };
     assert.equal(Number(items.n), 3);
-    assert.equal(Number(bks.n), 3, "书架也不重复");
+    assert.equal(Number(bks.n), 2, "书架也不重复");
   } finally {
     env.close();
   }
@@ -163,4 +164,49 @@ test("解析：空目录返回空数组", () => {
   } finally {
     env.close();
   }
+});
+
+
+test("配套资源：按用途把材料分开", () => {
+  const env = makeEnv();
+  const media = path.join(env.root, "media");
+  try {
+    const child = ensureChild(env.db);
+    const pack = makePack(media);
+    const books = scanRazPack(pack, media, "RAZ AA");
+    importRazBooks(env.db, "raz-aa", "RAZ AA", books, child.id);
+
+    const practice = buildMaterials(env.db, "practice");
+    assert.ok(practice.stats.books > 0);
+    assert.ok(practice.stats.byRole.worksheet >= 1, "有练习页");
+    assert.ok(practice.stats.byRole.workbook >= 1, "有练习册");
+
+    const guide = buildMaterials(env.db, "guide");
+    assert.ok(guide.stats.byRole.plan >= 1, "有教案");
+
+    const point = buildMaterials(env.db, "point");
+    assert.ok(point.stats.byRole.point >= 1, "有点读文件");
+    assert.equal(point.books[0].files[0].playable, false, "点读文件不可直接播放");
+
+    const book = buildMaterials(env.db, "book");
+    assert.ok(book.stats.byRole.book >= 1, "有绘本正文");
+  } finally {
+    env.close();
+  }
+});
+
+test("配套资源：未知类型报错", () => {
+  const env = makeEnv();
+  try {
+    assert.throws(() => buildMaterials(env.db, "nope" as never), /UNKNOWN_KIND/);
+  } finally {
+    env.close();
+  }
+});
+
+test("配套资源：每种类型都有对应的角色映射", () => {
+  assert.deepEqual(KIND_ROLES.practice, ["worksheet", "workbook"]);
+  assert.deepEqual(KIND_ROLES.guide, ["plan"]);
+  assert.deepEqual(KIND_ROLES.point, ["point"]);
+  assert.ok(KIND_ROLES.book.includes("book"));
 });

@@ -6,60 +6,83 @@ import type { DatabaseSync } from "node:sqlite";
 /**
  * RAZ 资源包导入器。
  *
- * RAZ 官方资源包的结构是「一本书一个文件夹」，里面是同一本书的多种文件：
- *   raz_laa87_animalsnap.kes        点读笔文件（浏览器打不开）
- *   raz_laa87_animalsnap_clr.pdf    彩色书（正文）
- *   raz_laa87_animalsnap_clr_ds.pdf 双面版（与上面内容相同，跳过）
- *   raz_laa87_animalsnap_lblp.pdf   教案
- *   raz_laa87_animalsnap_wksh.pdf   练习页
- *   raz_laa87wb_animalsnap.pdf      练习册
+ * 一个 RAZ 包里，每本书对应的文件夹中有 5~8 个文件，分别承担不同教学功能：
  *
- * 通用扫描器会把 562 个 PDF 当成 562 个独立文件，
- * 这里按「一本书 = 一个 item + N 个载体」正确归并。
+ *   raz_laa66_citystreet_clr.pdf        彩色绘本正文      → book
+ *   raz_laa66_citystreet_clr_ds.pdf     双面打印版        → book_ds
+ *   raz_laa66_citystreet_lblp.pdf       Lesson Plan 教案  → plan
+ *   raz_laa66_citystreet_lp.pdf         教案（另一种命名）→ plan
+ *   raz_laa66_citystreet_wksh.pdf       Worksheet 练习页  → worksheet
+ *   raz_laa66wb_citystreet.pdf          Workbook 练习册   → workbook
+ *   raz_laa66_citystreet.kes            点读笔文件        → point
+ *   City Street.pdf / raz_laa66_mom.pdf 其他版本          → book_alt
+ *
+ * 测评专用目录里还有：
+ *   *_lvl_aa_passage.pdf                测评短文          → passage
+ *   *_lvl_aa_running_record.pdf         跑读记录表        → record
  */
 
-const ROLE_ORDER = ["pdf", "audio", "video", "plan", "worksheet", "workbook", "point"];
+/** 展示顺序：正文在前 */
+export const MATERIAL_ROLES = [
+  "book",
+  "book_ds",
+  "book_alt",
+  "worksheet",
+  "workbook",
+  "plan",
+  "point",
+  "passage",
+  "record",
+] as const;
 
-export interface RazAsset {
-  rel: string;
-  role: string;
-  ext: string;
-  size: number;
-}
+export type MaterialRole = (typeof MATERIAL_ROLES)[number];
 
-export interface RazBook {
-  /** 相对 MEDIA_ROOT 的目录 */
-  relDir: string;
-  title: string;
-  level: string;
-  assets: RazAsset[];
-}
+export const ROLE_LABEL: Record<string, string> = {
+  book: "绘本正文",
+  book_ds: "双面打印版",
+  book_alt: "其他版本",
+  worksheet: "练习页",
+  workbook: "练习册",
+  plan: "教案",
+  point: "点读文件",
+  passage: "测评短文",
+  record: "跑读记录",
+};
 
-/** 从文件名判断载体角色 */
-function roleOf(file: string): string | null {
+/** 按文件名判断载体角色 */
+export function roleOf(file: string): MaterialRole | null {
   const f = file.toLowerCase();
+
   if (f.endsWith(".kes")) return "point";
   if (!f.endsWith(".pdf")) return null;
-  if (f.includes("_lblp")) return "plan";
+
+  if (f.includes("_running_record")) return "record";
+  if (f.includes("_passage")) return "passage";
+  if (f.includes("_lblp") || /_lp\.pdf$/.test(f)) return "plan";
   if (f.includes("_wksh")) return "worksheet";
   if (f.includes("wb_") || f.includes("_wb")) return "workbook";
-  return "pdf";
+  if (f.includes("_clr_ds")) return "book_ds";
+  if (f.includes("_clr")) return "book";
+  if (f.includes("_ds")) return "book_ds";
+  if (f.includes("_arr")) return "record";
+
+  // 没后缀的：纯书名.pdf 或 raz_编号_书名.pdf
+  return "book_alt";
 }
 
-/** 双面版与正文内容重复，跳过 */
+/** 双面版与正文内容重复，不单独作为阅读入口（但保留文件供打印） */
 function isDuplicate(file: string): boolean {
-  const f = file.toLowerCase();
-  return f.includes("_clr_ds") || f.includes("_ds.pdf");
+  return false;
 }
 
 /** 标题美化：全大写的转成首字母大写 */
 export function prettyTitle(raw: string): string {
-  const t = raw.replace(/[_]+/g, " ").trim();
+  const t = raw.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
   if (!t) return raw;
   if (t === t.toUpperCase()) {
     return t
       .toLowerCase()
-      .split(/\s+/)
+      .split(" ")
       .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
       .join(" ");
   }
@@ -70,7 +93,7 @@ function stableId(prefix: string, key: string): string {
   return prefix + "_" + createHash("sha1").update(key).digest("hex").slice(0, 14);
 }
 
-/** 递归找出所有「书目录」：目录里存在 pdf 或 kes 文件即为书，不再往下钻 */
+/** 找到所有「一本书的文件夹」：目录里存在 pdf 或 kes 即为书，不再往下钻 */
 function findBookDirs(root: string): string[] {
   const out: string[] = [];
 
@@ -83,9 +106,7 @@ function findBookDirs(root: string): string[] {
       return;
     }
 
-    const hasBookFile = ents.some(
-      (e) => e.isFile() && /\.(pdf|kes)$/i.test(e.name)
-    );
+    const hasBookFile = ents.some((e) => e.isFile() && /\.(pdf|kes)$/i.test(e.name));
     if (hasBookFile) {
       out.push(dir);
       return;
@@ -98,6 +119,31 @@ function findBookDirs(root: string): string[] {
 
   visit(root, 0);
   return out;
+}
+
+export interface RazAsset {
+  rel: string;
+  role: MaterialRole;
+  ext: string;
+  file: string;
+  size: number;
+}
+
+export interface RazBook {
+  /** 相对 MEDIA_ROOT 的目录 */
+  relDir: string;
+  title: string;
+  level: string;
+  /** 所属分组：books（普通绘本）/ benchmark（基准测评）/ passages（测评短文） */
+  group: string;
+  assets: RazAsset[];
+}
+
+function groupOf(relDir: string): string {
+  const d = relDir.toLowerCase();
+  if (d.includes("benchmark passages")) return "passages";
+  if (d.includes("benchmark")) return "benchmark";
+  return "books";
 }
 
 export function scanRazPack(packRoot: string, mediaRoot: string, level: string): RazBook[] {
@@ -116,6 +162,9 @@ export function scanRazPack(packRoot: string, mediaRoot: string, level: string):
     for (const e of ents) {
       if (!e.isFile()) continue;
       if (isDuplicate(e.name)) continue;
+      if (/\.(cfg|tmp)$/i.test(e.name)) continue;
+      if (/\.baiduyun\./i.test(e.name)) continue;
+
       const role = roleOf(e.name);
       if (!role) continue;
 
@@ -130,17 +179,24 @@ export function scanRazPack(packRoot: string, mediaRoot: string, level: string):
         rel: path.relative(mediaRoot, abs).replace(/\\/g, "/"),
         role,
         ext: path.extname(e.name).slice(1).toLowerCase(),
+        file: e.name,
         size,
       });
     }
 
     if (!assets.length) continue;
-    assets.sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
+    assets.sort(
+      (a, b) =>
+        MATERIAL_ROLES.indexOf(a.role as MaterialRole) - MATERIAL_ROLES.indexOf(b.role as MaterialRole) ||
+        a.file.localeCompare(b.file)
+    );
 
+    const relDir = path.relative(mediaRoot, dir).replace(/\\/g, "/");
     books.push({
-      relDir: path.relative(mediaRoot, dir).replace(/\\/g, "/"),
+      relDir,
       title: prettyTitle(path.basename(dir)),
       level,
+      group: groupOf(relDir),
       assets,
     });
   }
@@ -153,7 +209,8 @@ export interface RazImportResult {
   series: number;
   items: number;
   assets: number;
-  skipped: number;
+  books: number;
+  byRole: Record<string, number>;
 }
 
 /** 入库：series 一个，每本书一个 item，每个文件一个 asset */
@@ -164,14 +221,7 @@ export function importRazBooks(
   books: RazBook[],
   childId?: string | null
 ): RazImportResult {
-  const result: RazImportResult = { series: 0, items: 0, assets: 0, skipped: 0 };
-  const bookStmt = childId
-    ? db.prepare(
-        `INSERT INTO books (id, child_id, title, level, item_id, target_reads)
-         SELECT ?, ?, ?, ?, ?, 3
-         WHERE NOT EXISTS (SELECT 1 FROM books WHERE child_id = ? AND title = ?)`
-      )
-    : null;
+  const result: RazImportResult = { series: 0, items: 0, assets: 0, books: 0, byRole: {} };
 
   const seriesId = stableId("ser", seriesKey);
   const insSeries = db.prepare(
@@ -187,6 +237,14 @@ export function importRazBooks(
      ON CONFLICT(item_id, rel_path) DO UPDATE SET
        size_bytes = excluded.size_bytes, role = excluded.role, mime = excluded.mime`
   );
+
+  const bookStmt = childId
+    ? db.prepare(
+        `INSERT INTO books (id, child_id, title, level, item_id, target_reads)
+         SELECT ?, ?, ?, ?, ?, 3
+         WHERE NOT EXISTS (SELECT 1 FROM books WHERE child_id = ? AND title = ?)`
+      )
+    : null;
 
   db.exec("BEGIN");
   try {
@@ -204,11 +262,13 @@ export function importRazBooks(
         const mime = a.ext === "pdf" ? "application/pdf" : "application/octet-stream";
         insAsset.run(stableId("as", a.rel), itemId, a.rel, mime, a.size, a.role);
         result.assets++;
+        result.byRole[a.role] = (result.byRole[a.role] ?? 0) + 1;
       }
 
-      // 同时进书架，这样「我的书架」立刻能看到并可点开阅读
-      if (bookStmt && childId) {
+      // 只有绘本正文（group=books）才进书架，测评材料不进
+      if (bookStmt && childId && b.group === "books") {
         bookStmt.run("bk_" + itemId, childId, b.title, b.level, itemId, childId, b.title);
+        result.books++;
       }
     }
     db.exec("COMMIT");
