@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>英语学习中心 · 流程图</title>
+<style>
+:root{
+  --bg:#fbf6f0; --card:#fff; --ink:#2b2422; --ink2:#6b5d57; --muted:#a1908a;
+  --line:#eddfd2; --line2:#f5eae0;
+  --brand:#e9663f; --brand-soft:#fdeee7;
+  --green:#2f9e7e; --green-soft:#e6f6f0;
+  --blue:#4a7ec7; --blue-soft:#eaf1fb;
+  --gold:#d99a12; --gold-soft:#fdf3dc;
+  --purple:#8a6fc4; --purple-soft:#f1ecfb;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+  font-size:14px;line-height:1.65;
+  background-image:radial-gradient(700px 380px at 10% -6%,#fbe9de 0,transparent 60%),radial-gradient(600px 360px at 102% 2%,#e8f4ef 0,transparent 55%);
+  background-attachment:fixed;
+}
+.wrap{max-width:1180px;margin:0 auto;padding:38px 22px 90px}
+.doc-hd{padding:6px 0 22px;border-bottom:1px solid var(--line)}
+.doc-hd h1{font-size:29px;letter-spacing:-.6px;margin:0 0 6px}
+.doc-hd .meta{font-size:12.5px;color:var(--muted)}
+.doc-hd .lead{margin-top:14px;font-size:13.5px;color:var(--ink2);max-width:820px;line-height:1.8}
+.doc-nav{display:flex;flex-wrap:wrap;gap:7px;margin-top:18px}
+.doc-nav a{font-size:12.5px;font-weight:600;color:var(--ink2);text-decoration:none;padding:6px 12px;border-radius:9px;background:#fff;border:1px solid var(--line)}
+.doc-nav a:hover{color:var(--brand);border-color:#f2cdb8}
+
+section{margin-top:46px}
+h2{font-size:19px;letter-spacing:-.3px;margin:0 0 4px;display:flex;align-items:center;gap:9px}
+h2 .n{display:grid;place-items:center;width:25px;height:25px;border-radius:8px;flex:none;background:var(--brand);color:#fff;font-size:12.5px;font-weight:700}
+.sub{font-size:12.5px;color:var(--muted);margin:0 0 20px 34px}
+h3{font-size:14px;margin:26px 0 10px;display:flex;align-items:center;gap:7px}
+h3::before{content:"";width:4px;height:14px;border-radius:3px;background:var(--brand);flex:none}
+
+/* ---- 图例 ---- */
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin:0 0 18px;padding:10px 14px;background:#fff;border:1px solid var(--line);border-radius:11px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.legend span{display:inline-flex;align-items:center}
+
+/* ---- 流程节点 ---- */
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap}
+.step{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:11px 12px}
+.step b{display:block;font-size:12.5px;margin-bottom:2px}
+.step span{display:block;font-size:10.8px;color:var(--muted);line-height:1.55}
+.step .tagline{display:block;margin-top:6px;font-size:10px;font-weight:700;letter-spacing:.2px;padding:1px 6px;border-radius:99px;width:fit-content}
+.t-keep{background:var(--line2);color:var(--muted)}
+.t-new{background:var(--green-soft);color:#1f7a60}
+.t-fix{background:var(--gold-soft);color:#a06d08}
+.arw{display:grid;place-items:center;width:26px;flex:none;color:var(--muted);font-size:15px}
+.arw small{display:block;font-size:9px;color:var(--brand);font-weight:700;margin-top:-3px}
+
+/* 竖向流程 */
+.vflow{display:flex;flex-direction:column;align-items:center;gap:0}
+.vflow .step{width:100%;max-width:520px}
+.vflow .arw{width:auto;height:24px;transform:rotate(90deg)}
+
+/* 决策节点 */
+.dec{background:#fff;border:2px dashed var(--gold);border-radius:11px;padding:10px 14px;max-width:520px;width:100%;text-align:center}
+.dec b{font-size:12.5px;display:block}
+.dec span{display:block;font-size:10.8px;color:var(--muted);margin-top:2px}
+.dec::before{content:"◆ 判断";display:block;font-size:9.5px;font-weight:800;color:var(--gold);letter-spacing:.6px;margin-bottom:2px}
+
+/* 分支 */
+.branch{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.branch>div{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:12px 14px}
+.branch h4{margin:0 0 6px;font-size:12.5px;display:flex;align-items:center;gap:6px}
+.branch .lab{font-size:10px;font-weight:800;padding:1px 7px;border-radius:99px}
+.lab-yes{background:var(--green-soft);color:#1f7a60}
+.lab-no{background:var(--brand-soft);color:#b4562f}
+.branch ul{margin:6px 0 0;padding-left:16px}
+.branch li{font-size:11.5px;color:var(--ink2);line-height:1.65;margin-bottom:3px}
+.branch li b{color:var(--ink)}
+
+/* 泳道 */
+.lanes{border:1px solid var(--line);border-radius:13px;overflow:hidden;background:var(--card)}
+.lane{display:grid;grid-template-columns:118px 1fr;border-bottom:1px solid var(--line2)}
+.lane:last-child{border-bottom:none}
+.lane-lb{display:flex;flex-direction:column;justify-content:center;padding:12px 10px;font-size:12px;font-weight:700;color:#fff;text-align:center}
+.lane-lb small{font-size:9.5px;font-weight:500;opacity:.85;margin-top:2px}
+.lane-body{padding:12px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lane-body .step{flex:0 1 auto;min-width:150px}
+
+/* 状态机 */
+.fsm{display:flex;align-items:center;gap:0;flex-wrap:wrap}
+.st{border-radius:99px;padding:9px 15px;font-size:12.5px;font-weight:700;border:1px solid;background:#fff}
+.st small{display:block;font-size:10px;font-weight:500;opacity:.8}
+.s-new{border-color:#d9d0c6;color:var(--ink2)}
+.s-learning{border-color:var(--blue);color:var(--blue);background:var(--blue-soft)}
+.s-due{border-color:var(--brand);color:var(--brand);background:var(--brand-soft)}
+.s-solid{border-color:var(--green);color:var(--green);background:var(--green-soft)}
+.s-mastered{border-color:var(--purple);color:var(--purple);background:var(--purple-soft)}
+
+/* 注释条 */
+.note{border:1px dashed var(--line);border-radius:12px;padding:11px 14px;font-size:12px;color:var(--ink2);background:rgba(255,255,255,.6);margin-top:14px}
+.note b{color:var(--brand)}
+.note.g b{color:var(--green)}
+.note.blue b{color:var(--blue)}
+.note.purple b{color:var(--purple)}
+
+/* 表格 */
+table.t{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--card);border-radius:12px;overflow:hidden}
+table.t th{text-align:left;font-size:11px;color:var(--muted);font-weight:700;padding:9px 12px;background:#fffaf5;border-bottom:1px solid var(--line)}
+table.t td{padding:8px 12px;border-bottom:1px solid var(--line2);vertical-align:top}
+table.t tr:last-child td{border-bottom:none}
+table.t code{font-family:Consolas,monospace;font-size:11.5px;color:#a1492a;background:#fdf3ec;padding:1px 5px;border-radius:5px}
+
+.flowtitle{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.3px;margin:0 0 8px}
+footer{margin-top:56px;padding-top:18px;border-bottom:1px solid var(--line);font-size:11.5px;color:var(--muted);text-align:center}
+
+@media (max-width:900px){
+  .flow{flex-wrap:wrap;gap:8px}
+  .arw{width:100%;height:16px;transform:rotate(90deg)}
+  .branch{grid-template-columns:1fr}
+  .lane{grid-template-columns:1fr}
+  .lane-lb{flex-direction:row;justify-content:flex-start;gap:8px;padding:8px 12px}
+}
+@media print{
+  body{background:#fff}
+  .doc-nav{display:none}
+  section{break-inside:avoid;page-break-inside:avoid}
+  .step,.lane{bbox-shadow:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="doc-hd">
+  <h1>英语学习中心 · 流程图</h1>
+  <div class="meta">v2.0 · 目标态蓝图 · 生成于 2026-12-13 · 配套：网站设计图.html</div>
+  <p class="lead">
+    这份图描述的是<b>改造后的目标流程</b>，不是当前代码的复述。已用颜色标出每个节点的去留：
+    <b>灰=保持</b>、<b>金=改造</b>、<b>绿=新增</b>。当前实现与本图的差异，都能在「改造前检查清单」里找到对应项。
+  </p>
+  <nav class="doc-nav">
+    <a href="#f1">① 每日主闭环</a>
+    <a href="#f2">② 一次点击的数据链路</a>
+    <a href="#f3">③ 复习排程算法</a>
+    <a href="#f4">④ 书籍状态机</a>
+    <a href="#f5">⑤ 备份与恢复</a>
+    <a href="#f6">⑥ 撤销</a>
+    <a href="#f7">⑦ 录音链路</a>
+    <a href="#f8">⑧ 存储保护</a>
+    <a href="#f9">⑨ 异常兜底</a>
+    <a href="#f10">⑩ 改造对照表</a>
+  </nav>
+</header>
+
+<!-- ============ ① 每日主闭环 ============ -->
+<section id="f1">
+  <h2><span class="n">1</span>每日主闭环（家长视角）</h2>
+  <p class="sub">打开 → 今日任务 → 六件事 → 记录 → 结算 → 推荐下一本 → 复习到期提醒。整条闭环必须能在 15–20 分钟内走完。</p>
+
+  <div class="flow">
+    <div class="step"><b>① 打开网站</b><span>双击 index.html 或走 启动.bat</span><span class="tagline t-keep">保持</span></div>
+    <div class="arw">→</div>
+    <div class="step"><b>② 今日任务</b><span>6 个任务卡 + 3 个 KPI</span><span class="tagline t-keep">保持</span></div>
+    <div class="arw">→</div>
+    <div class="step"><b>③ 逐项完成</b><span>点一下即勾选，实时结算星星</span><span class="tagline t-keep">保持</span></div>
+    <div class="arw">→</div>
+    <div class="step"><b>④ 读一遍 / 录音</b><span>核心动作，产生 log / rec</span><span class="tagline t-keep">保持</span></div>
+    <div class="arw">→</div>
+    <div class="step"><b>⑤ 结算</b><span>星星 · 连击 · 分钟</span><span class="tagline t-fix">改造：落盘前体积预检</span></div>
+    <div class="arw">→</div>
+    <div class="step"><b>⑥ 今天读什么</b><span>到期复习优先，其次当前级别</span><span class="tagline t-keep">保持</span></div>
+    <div class="arw">→</div>
+    <div class="step"><b>⑦ 明天</b><span>复习日程已排好</span><span class="tagline t-keep">保持</span></div>
+  </div>
+
+  <h3>六项任务的分支：哪些走 logs，哪些走 days</h3>
+  <div class="branch">
+    <div>
+      <h4><span class="lab lab-yes">写 logs（阅读流水）</span></h4>
+      <ul>
+        <li><b>🎧 听读</b> → <code>kind: "listen"</code>，不计入遍数</li>
+        <li><b>📖 朗读</b> → <code>kind: "read"</code>，<b>遍数的唯一来源</b></li>
+        <li>两者都刷新「上次阅读日」，进而影响复习到期日</li>
+      </ul>
+    </div>
+    <div>
+      <h4><span class="lab lab-no">只写 days（当日勾选）</span></h4>
+      <ul>
+        <li><b>🔤 拼读</b> → 额外写 <code>phonics</code> / <code>phonicsWords</code></li>
+        <li><b>👀 高频词</b> → 额外写 <code>sight</code></li>
+        <li><b>📺 看动画</b> → 仅写 days</li>
+        <li><b>🎙️ 跟读录音</b> → 额外写 <code>recs</code>（<span style="color:var(--brand)">P2 起写入 IndexedDB</span>）</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>为什么这两类要分开：</b>遍数、复习到期日、连击全部从 <code>logs</code> 实时派生，
+    勾选框只决定「今天做了没有」。这样删一本书不会留下错误的计数，导入旧备份也不会两处数据打架。
+    <b>改造要点：</b>保持这条派生关系不变——它是这套设计里最值钱的部分。
+  </div>
+</section>
+
+<!-- ============ ② 数据链路 ============ -->
+<section id="f2">
+  <h2><span class="n">2</span>一次点击的数据链路（工程视角）</h2>
+  <p class="sub">整个应用只有一条写路径。所有「改了没存」的 bug，根源都是有人绕过它。</p>
+
+  <div class="lanes">
+    <div class="lane">
+      <div class="lane-lb" style="background:var(--brand)">表现层<small>View</small></div>
+      <div class="lane-body">
+        <div class="step"><b>视图函数</b><span>读 S + DATA，拼 HTML 字符串</span></div>
+        <div class="arw">→</div>
+        <div class="step"><b>innerHTML</b><span>替换当前视图容器</span></div>
+      </div>
+    </div>
+    <div class="lane">
+      <div class="lane-lb" style="background:#e08a3c">交互层<small>Event</small></div>
+      <div class="lane-body">
+        <div class="step"><b>事件委托</b><span>命中最近的 <code>[data-act]</code></span></div>
+        <div class="arw">→</div>
+        <div class="step"><b>ACTIONS</b><span>按名字取函数</span></div>
+        <div class="arw">→</div>
+        <div class="step"><b>动作函数</b><span>改 S、调 commit</span></div>
+      </div>
+    </div>
+    <div class="lane">
+      <div class="lane-lb" style="background:var(--green)">状态层<small>State</small></div>
+      <div class="lane-body">
+        <div class="step"><b>commit()</b><span>唯一写出口</span></div>
+        <div class="arw">→</div>
+        <div class="step"><b>save()</b><span>序列化 → 分域写入</span></div>
+        <div class="arw">→</div>
+        <div class="step"><b>render()</b><span>重绘当前视图</span></div>
+      </div>
+    </div>
+    <div class="lane">
+      <div class="lane-lb" style="background:var(--blue)">持久层<small>Storage</small></div>
+      <div class="lane-body">
+        <div class="step"><b>localStorage</b><span>结构化数据（无音频）</span></div>
+        <div class="arw">＋</div>
+        <div class="step"><b>IndexedDB</b><span>录音 Blob / 快照栈</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="note blue">
+    <b>改造要点：</b>持久层从「一个 key 装全部」拆成「元数据 + 大对象」两域。
+    这样一次 <code>save()</code> 写的不再是 3.5 MB 而是几十 KB，点击不再有 ~30 ms 主线程阻塞，
+    也不会再出现「写不进去 → 这一包全丢」的连坐。
+  </div>
+
+  <h3>红线（写进代码规范，评审必查）</h3>
+  <table class="t">
+    <thead><tr><th style="width:42%">禁止</th><th>正确做法</th></tr></thead>
+    <tbody>
+      <tr><td>在 action 里直接 <code>localStorage.setItem</code></td><td>改 S 后统一走 <code>commit()</code></td></tr>
+      <tr><td>在 action 里直接 <code>innerHTML =</code></td><td>改 S 后由 <code>render()</code> 统一重绘</td></tr>
+      <tr><td>在 <code>Logic</code> 里访问 DOM / 存储 / 当前时间</td><td>Logic 保持纯函数，时间由调用方传入</td></tr>
+      <tr><td>新增用户数据字段但不改迁移白名单</td><td>改为版本阶梯迁移，见 §5</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ ③ 复习排程 ============ -->
+<section id="f3">
+  <h2><span class="n">3</span>复习排程算法</h2>
+  <p class="sub">「读一遍」是整个应用的语义核心：它同时推进遍数、刷新复习到期日、并决定下一本推荐什么。</p>
+
+  <div class="vflow" style="align-items:center">
+    <div class="dec" style="max-width:420px"><b>点击「读一遍」</b><span>触发 logRead 动作</span></div>
+    <div class="arw">↓</div>
+    <div class="step" style="max-width:520px;text-align:center"><b>追加一条 log</b><span>{ date, bookId, kind:"read", minutes }</span><span class="tagline t-keep">保持</span></div>
+    <div class="arw">↓</div>
+    <div class="step" style="max-width:520px;text-align:center"><b>读遍数 n = 该书 read 类 log 条数</b><span>不存字段，实时数出来</span><span class="tagline t-keep">保持</span></div>
+    <div class="arw">↓</div>
+    <div class="dec" style="max-width:420px"><b>n 落在哪一档？</b><span>gap = REVIEW_GAPS[min(n-1, 5)]</span></div>
+    <div class="arw">↓</div>
+    <div class="step" style="max-width:520px;text-align:center"><b>下次复习日 = 上次阅读日 + gap</b><span>间隔 1 / 2 / 4 / 8 / 16 / 30 天</span><span class="tagline t-keep">保持</span></div>
+    <div class="arw">↓</div>
+    <div class="step" style="max-width:520px;text-align:center"><b>「今天读什么」重排</b><span>① 到期且逾期越久越靠前 ② 未读且级别匹配</span><span class="tagline t-keep">保持</span></div>
+  </div>
+
+  <table class="t" style="margin-top:16px">
+    <thead><tr><th>已读遍数</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6+</th></tr></thead>
+    <tbody>
+      <tr><td>下次复习间隔</td><td>1 天</td><td>2 天</td><td>4 天</td><td>8 天</td><td>16 天</td><td>30 天</td></tr>
+      <tr><td>示意日期（8/1 读完）</td><td>8/2</td><td>8/3</td><td>8/5</td><td>8/9</td><td>8/17</td><td>8/31</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note g">
+    <b>算法本身不动。</b>本次改造只动它的<b>读取性能</b>：P2 起在内存里建
+    <code>bookId → logs[]</code> 索引，避免每次渲染都为每本书全量扫一遍 logs。
+  </div>
+</section>
+
+<!-- ============ ④ 状态机 ============ -->
+<section id="f4">
+  <h2><span class="n">4</span>书籍状态机</h2>
+  <p class="sub">每本书在书架上的状态由「遍数 + 是否到期 + 是否手动标记」共同决定，同样不存字段。</p>
+
+  <div class="fsm">
+    <div class="st s-new">未读<small>0 遍</small></div>
+    <div class="arw">→<small>读 1 遍</small></div>
+    <div class="st s-learning">学习中<small>1–2 遍</small></div>
+    <div class="arw">→<small>读满 3 遍</small></div>
+    <div class="st s-solid">达标<small>≥ 目标遍数</small></div>
+    <div class="arw">→<small>手动标记</small></div>
+    <div class="st s-mastered">已掌握<small>退出复习队列</small></div>
+    <div class="arw" style="width:26px">←<small>到期未读</small></div>
+    <div class="st s-due">待复习<small>逾期优先推荐</small></div>
+  </div>
+
+  <div class="note">
+    <b>「已掌握」是唯一的例外状态</b>：它由 <code>books[].mastered</code> 显式标记，
+    标记后不再进复习队列。其余状态全部实时派生。
+  </div>
+</section>
+
+<!-- ============ ⑤ 备份与恢复 ============ -->
+<section id="f5">
+  <h2><span class="n">5</span>备份与恢复（改造后）</h2>
+  <p class="sub">当前实现里「合并导入」只合并 books / logs / days 三类，另外六类被静默丢弃——这是本次 P0 要修的第一号问题。</p>
+
+  <div class="vflow" style="align-items:center">
+    <div class="step" style="max-width:520px;text-align:center"><b>用户点「导入备份」</b><span>选择之前导出的 JSON</span><span class="tagline t-keep">保持</span></div>
+    <div class="arw">↓</div>
+    <div class="step" style="max-width:520px;text-align:center"><b>解析并识别版本</b><span>读 <code>schemaVersion</code>，与当前版本比较</span><span class="tagline t-new">新增</span></div>
+    <div class="arw">↓</div>
+    <div class="dec" style="max-width:460px"><b>备份版本 = 当前版本？</b><span>版本相同直接用；不同则走迁移阶梯</span></div>
+    <div class="arw">↓</div>
+    <div class="step" style="max-width:520px;text-align:center"><b>迁移阶梯 v1 → v2 → v3 …</b><span>每一级一个纯函数补丁，逐级升到当前版本</span><span class="tagline t-new">新增</span></div>
+    <div class="arw">↓</div>
+    <div class="step" style="max-width:520px;text-align:center"><b>差异预览</b><span>把「将新增 / 将覆盖 / 将保留」列出来给家长看</span><span class="tagline t-new">新增</span></div>
+    <div class="arw">↓</div>
+    <div class="dec" style="max-width:460px"><b>选择合并还是覆盖</b><span>合并 = 保留现有并追加；覆盖 = 先清空再导入</span></div>
+    <div class="arw">↓</div>
+    <div class="step" style="max-width:520px;text-align:center"><b>写入前自动快照</b><span>把当前状态压进快照栈，随时可撤销</span><span class="tagline t-new">新增</span></div>
+    <div class="arw">↓</div>
+    <div class="step" style="max-width:520px;text-align:center"><b>commit → 落盘</b><span>元数据 + 录音分域写入</span><span class="tagline t-fix">改造</span></div>
+  </div>
+
+  <h3>合并导入要合并的全部内容（P0 核心）</h3>
+  <table class="t">
+    <thead><tr><th style="width:20%">数据</th><th style="width:16%">当前行为</th><th style="width:22%">改造后规则</th><th>去重键</th></tr></thead>
+    <tbody>
+      <tr><td><code>books</code></td><td>✅ 已合并</td><td>保持：按标题去重</td><td>title（小写）</td></tr>
+      <tr><td><code>logs</code></td><td>✅ 已合并</td><td>保持：按 id 去重</td><td>id</td></tr>
+      <tr><td><code>days</code></td><td>✅ 已合并</td><td>保持：done 取并集</td><td>日期 + 任务 id</td></tr>
+      <tr><td><code>recs</code></td><td>❌ 静默丢弃</td><td><b style="color:var(--brand)">合并，按 id 去重</b></td><td>id</td></tr>
+      <tr><td><code>checklist</code></td><td>❌ 静默丢弃</td><td><b style="color:var(--brand)">合并，取较早的 at</b></td><td>书单 id</td></tr>
+      <tr><td><code>ebookLinks</code></td><td>❌ 静默丢弃</td><td><b style="color:var(--brand)">合并，新值覆盖空缺</b></td><td>书单 id</td></tr>
+      <tr><td><code>phonics</code> / <code>phonicsWords</code> / <code>sight</code></td><td>❌ 静默丢弃</td><td><b style="color:var(--brand)">合并，取并集</b></td><td>阶段 id / 单词</td></tr>
+      <tr><td><code>vault</code></td><td>❌ 静默丢弃</td><td><b style="color:var(--brand)">合并，按 path 去重</b></td><td>path（小写）</td></tr>
+      <tr><td><code>settings</code></td><td>❌ 不导入</td><td>合并模式保留当前；覆盖模式用备份的</td><td>—</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    <b>为什么先修这条：</b>整个应用教家长「每周导出一次备份保命」，
+    而备份恢复路径本身漏了六类数据——真到需要恢复的那天，
+    书架和流水回来了，拼读进度、已买标记、点读包清单全没了，界面还提示「已合并导入」。
+    <b>这是最典型的「以为存住了其实没存住」。</b>
+  </div>
+</section>
+
+<!-- ============ ⑥ 撤销 ============ -->
+<section id="f6">
+  <h2><span class="n">6</span>撤销（新增）</h2>
+  <p class="sub">删书、清空、覆盖导入、批量导入——这四个动作一旦执行就无法挽回。加一层快照栈就能兜住。</p>
+
+  <div class="vflow" style="align-items:center">
+    <div class="dec" style="max-width:460px"><b>执行不可逆操作？</b><span>删书 / 清空 / 覆盖导入 / 批量导入</span></div>
+    <div class="arw">↓</div>
+    <div class="step" style="max-width:520px;text-align:center"><b>压快照</b><span>把当前 state 存入 IndexedDB 快照栈（保留最近 10 份）</span><span class="tagline t-new">新增</span></div>
+    <div class="arw">↓</div>
+    <div class="step" style="max-width:520px;text-align:center"><b>再执行原操作</b><span>行为与现在完全一致</span><span class="tagline t-keep">保持</span></div>
+    <div class="arw">↓</div>
+    <div class="step" style="max-width:520px;text-align:center"><b>Toast 里给「撤销」按钮</b><span>限时 10 秒，或在设置页手动恢复</span><span class="tagline t-new">新增</span></div>
+  </div>
+
+  <div class="note purple">
+    <b>关键约束：</b>快照只存「结构化数据」，录音二进制不进快照（体积太大）。
+    撤销一次清空操作，不应把 3 MB 录音复制三份。
+  </div>
+</section>
+
+<!-- ============ ⑦ 录音链路 ============ -->
+<section id="f7">
+  <h2><span class="n">7</span>录音链路（改造后）</h2>
+  <p class="sub">录音是唯一的大对象来源。当前实现把 base64 塞进 state，撑爆了整包写入；P2 起独立存储。</p>
+
+  <div class="lanes">
+    <div class="lane">
+      <div class="lane-lb" style="background:var(--brand)">采集</div>
+      <div class="lane-body">
+        <div class="step"><b>开始录音</b><span>MediaRecorder 起录</span></div>
+        <div class="arw">→</div>
+        <div class="step"><b>停止</b><span>拿到 Blob</span></div>
+        <div class="arw">→</div>
+        <div class="step"><b>转 Blob URL</b><span>用于播放，不进 state</span><span class="tagline t-fix">改造</span></div>
+      </div>
+    </div>
+    <div class="lane">
+      <div class="lane-lb" style="background:var(--green)">存储</div>
+      <div class="lane-body">
+        <div class="step"><b>写 IndexedDB</b><span>recs 表存 Blob 本体</span><span class="tagline t-new">新增</span></div>
+        <div class="arw">＋</div>
+        <div class="step"><b>写 localStorage</b><span>recs 数组只留元数据</span><span class="tagline t-fix">改造</span></div>
+      </div>
+    </div>
+    <div class="lane">
+      <div class="lane-lb" style="background:var(--blue)">播放</div>
+      <div class="lane-body">
+        <div class="step"><b>按 id 取 Blob</b><span>生成临时 URL 播放</span><span class="tagline t-fix">改造</span></div>
+        <div class="arw">→</div>
+        <div class="step"><b>回收 URL</b><span>播放完 revokeObjectURL</span><span class="tagline t-new">新增</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="note blue">
+    <b>备份格式不变：</b>导出备份时仍然把录音以 base64 内联进 JSON，
+    导入时再拆回 IndexedDB。这样旧备份照样能导，新备份也照样能换电脑恢复——
+    <b>只改内部存储，不改用户看到的文件格式</b>。
+  </div>
+</section>
+
+<!-- ============ ⑧ 存储保护 ============ -->
+<section id="f8">
+  <h2><span class="n">8</span>存储保护（写入前体积预检）</h2>
+  <p class="sub">当前实现：整包写入，撞上配额则这一包全部没存上——包括刚记的那条阅读流水，而界面只弹一个 toast。</p>
+
+  <div class="vflow" style="align-items:center">
+    <div class="step" style="max-width:520px;text-align:center"><b>动作改了 S</b><span>准备 commit</span><span class="tagline t-keep">保持</span></div>
+    <div class="arw">↓</div>
+    <div class="step" style="max-width:520px;text-align:center"><b>序列化前估算体积</b><span>JSON 字符数 × 2（UTF-16 计费）</span><span class="tagline t-new">新增</span></div>
+    <div class="arw">↓</div>
+    <div class="dec" style="max-width:460px"><b>超过安全阈值？</b><span>阈值 ≈ 浏览器配额的 70%，留出余量</span></div>
+    <div class="arw">↓</div>
+    <div class="branch" style="width:100%;max-width:640px">
+      <div>
+        <h4><span class="lab lab-no">否 → 正常写入</span></h4>
+        <ul><li>照常 save + render</li></ul>
+      </div>
+      <div>
+        <h4><span class="lab lab-yes">是 → 拦截并提示</span></h4>
+        <ul>
+          <li><b>本次变更照常写入</b>（只拦大对象）</li>
+          <li>提示「本地空间快满了，请先导出备份并清理旧录音」</li>
+          <li>给出「去清理」按钮</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>为什么不能等它报错：</b>localStorage 是「全写或全不写」。
+    一次 QuotaExceededError 意味着<b>整包都没存</b>——家长刚点完「读一遍」，
+    界面显示记上了、星星也加了，刷新一下全没了，而且没有任何警告。
+    实测：应用自设的录音上限 3.2 MB，换算成 state 是 3.57 M 字符 ≈ 7.15 MiB UTF-16，
+    已经高于 Chrome 单源约 5 MiB 的配额——<b>应用会先撞上浏览器的墙，才轮到自己那道门</b>。
+  </div>
+</section>
+
+<!-- ============ ⑨ 异常兜底 ============ -->
+<section id="f9">
+  <h2><span class="n">9</span>异常与兜底</h2>
+  <p class="sub">离线单机应用没有服务器兜底，所有容错责任都在前端。</p>
+
+  <table class="t">
+    <thead><tr><th style="width:26%">异常</th><th style="width:30%">当前行为</th><th>改造后</th></tr></thead>
+    <tbody>
+      <tr><td>localStorage 不可用</td><td>storageOK = false，页面顶部提示</td><td>保持；并在首次进入时明确告知「本次不会保存」</td></tr>
+      <tr><td>配额写满</td><td>catch 后弹 toast，<b>整包丢失</b></td><td><b>写入前预检 + 分域写入，元数据永远写得下</b></td></tr>
+      <tr><td>导入文件不是合法 JSON</td><td>toast「不是有效的 JSON」</td><td>保持；追加显示文件名与出错位置</td></tr>
+      <tr><td>导入文件版本不兼容</td><td><b>静默按当前白名单清洗</b></td><td><b>版本阶梯迁移；无法升版则明确拒绝并说明原因</b></td></tr>
+      <tr><td>麦克风被拒绝</td><td>录音按钮无反应</td><td>保持；补一句「点地址栏锁图标改回来」</td></tr>
+      <tr><td>浏览器崩溃 / 意外关闭</td><td>最近 60ms 内的操作丢失</td><td>保持；<b>不可逆操作前已有快照可恢复</b></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ ⑩ 对照表 ============ -->
+<section id="f10">
+  <h2><span class="n">10</span>改造对照表</h2>
+  <p class="sub">本图涉及的每一处改动，对应设计说明书里的哪一条技术债。</p>
+
+  <table class="t">
+    <thead><tr><th style="width:12%">优先级</th><th style="width:30%">改动</th><th style="width:14%">对应技术债</th><th>解决的实际问题</th></tr></thead>
+    <tbody>
+      <tr><td><b>P0</b></td><td>合并导入补全 8 类数据</td><td>—</td><td>恢复备份时丢拼读进度、已买标记、资料库</td></tr>
+      <tr><td><b>P0</b></td><td>导入前差异预览</td><td>T3</td><td>覆盖导入前看不见将要发生什么</td></tr>
+      <tr><td><b>P0</b></td><td>写入前体积预检</td><td>T2</td><td>写失败导致整包丢失，只弹个 toast</td></tr>
+      <tr><td><b>P1</b></td><td>版本阶梯迁移 + schemaVersion 门控</td><td>—</td><td>跨版本导入静默丢字段</td></tr>
+      <tr><td><b>P1</b></td><td>快照栈 + 撤销</td><td>T3</td><td>删书 / 清空不可逆</td></tr>
+      <tr><td><b>P2</b></td><td>录音迁 IndexedDB、元数据分域</td><td>T2</td><td>每次点击重写 3.5 MB，配额与性能双杀</td></tr>
+      <tr><td><b>P2</b></td><td>logs 建 bookId 索引</td><td>T7</td><td>5000 条后统计变慢（按每天 3 条，约 1.5 年到顶）</td></tr>
+      <tr><td><b>P3</b></td><td>git + package.json 一键构建测试</td><td>T1</td><td>无版本历史、脚本顺序靠记</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note g">
+    <b>刻意不做的事：</b>不引入框架、不引入构建工具链、不依赖 CDN、不改成联网服务。
+    「双击即用、数据只在自己电脑上」是这个产品的前提，不是可以牺牲的实现细节。
+  </div>
+</section>
+
+<footer>
+  英语学习中心 · 流程图 v2.0（目标态）<br>
+  配套：网站设计图.html（布局与视觉）· 设计说明书.md（字段与算法）· 使用说明.md（家长视角）
+</footer>
+
+</div>
+</body>
+</html>

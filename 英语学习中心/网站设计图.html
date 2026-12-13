@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>英语学习中心 · 网站设计图</title>
+<style>
+:root{
+  --bg:#fbf6f0; --card:#fff; --ink:#2b2422; --ink2:#6b5d57; --muted:#a1908a;
+  --line:#eddfd2; --line2:#f5eae0;
+  --brand:#e9663f; --brand-soft:#fdeee7;
+  --green:#2f9e7e; --green-soft:#e6f6f0;
+  --blue:#4a7ec7; --blue-soft:#eaf1fb;
+  --gold:#d99a12; --gold-soft:#fdf3dc;
+  --purple:#8a6fc4; --purple-soft:#f1ecfb;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+  font-size:14px;line-height:1.65;
+  background-image:radial-gradient(700px 380px at 10% -6%,#fbe9de 0,transparent 60%),radial-gradient(600px 360px at 102% 2%,#e8f4ef 0,transparent 55%);
+  background-attachment:fixed;
+}
+.wrap{max-width:1180px;margin:0 auto;padding:38px 22px 90px}
+.doc-hd{padding:6px 0 22px;border-bottom:1px solid var(--line)}
+.doc-hd h1{font-size:29px;letter-spacing:-.6px;margin:0 0 6px}
+.doc-hd .meta{font-size:12.5px;color:var(--muted)}
+.doc-hd .lead{margin-top:14px;font-size:13.5px;color:var(--ink2);max-width:820px;line-height:1.8}
+.doc-nav{display:flex;flex-wrap:wrap;gap:7px;margin-top:18px}
+.doc-nav a{font-size:12.5px;font-weight:600;color:var(--ink2);text-decoration:none;padding:6px 12px;border-radius:9px;background:#fff;border:1px solid var(--line)}
+.doc-nav a:hover{color:var(--brand);border-color:#f2cdb8}
+
+section{margin-top:46px}
+h2{font-size:19px;letter-spacing:-.3px;margin:0 0 4px;display:flex;align-items:center;gap:9px}
+h2 .n{display:grid;place-items:center;width:25px;height:25px;border-radius:8px;flex:none;background:var(--brand);color:#fff;font-size:12.5px;font-weight:700}
+.sub{font-size:12.5px;color:var(--muted);margin:0 0 20px 34px}
+h3{font-size:14px;margin:26px 0 10px;display:flex;align-items:center;gap:7px}
+h3::before{content:"";width:4px;height:14px;border-radius:3px;background:var(--brand);flex:none}
+
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin:0 0 18px;padding:10px 14px;background:#fff;border:1px solid var(--line);border-radius:11px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+
+/* ---- 信息架构 ---- */
+.ia{display:grid;grid-template-columns:repeat(4,1fr);gap:11px}
+.iac{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:13px;display:flex;flex-direction:column}
+.iac h3{margin:0 0 3px;font-size:13.5px;display:flex;align-items:center;gap:6px}
+.iac .ico{font-size:15px}
+.iac .desc{font-size:11px;color:var(--muted);line-height:1.6}
+.iac ul{margin:9px 0 0;padding-left:0;list-style:none}
+.iac li{font-size:11.5px;color:var(--ink2);line-height:1.65;padding-left:12px;position:relative}
+.iac li::before{content:"";position:absolute;left:2px;top:8px;width:4px;height:4px;border-radius:50%;background:var(--line)}
+.iac li.new{color:var(--green);font-weight:600}
+.iac li.new::before{background:var(--green)}
+
+/* ---- 线框图 ---- */
+.wfwrap{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.wf{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 2px 8px rgba(72,48,34,.05)}
+.wf.full{grid-column:1/-1}
+.wf-hd{display:flex;align-items:center;gap:8px;padding:9px 13px;background:#fffaf5;border-bottom:1px solid var(--line);font-size:12px;font-weight:700;color:var(--ink2)}
+.wf-hd .dots{display:flex;gap:4px}
+.wf-hd .dots i{width:8px;height:8px;border-radius:50%;background:#eddfd2;display:block}
+.wf-hd .tag{margin-left:auto;font-size:10px;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--brand-soft);color:#b4562f}
+.wf-hd .tag.new{background:var(--green-soft);color:#1f7a60}
+.wf-app{display:grid;grid-template-columns:118px 1fr;min-height:250px}
+.wf-side{border-right:1px solid var(--line2);padding:9px 8px;background:#fdfaf7}
+.wf-brand{font-size:10.5px;font-weight:700;color:var(--ink2);padding:2px 4px 7px;border-bottom:1px dashed var(--line);margin-bottom:7px}
+.wf-kid{display:flex;align-items:center;gap:5px;padding:5px 4px;border:1px dashed var(--line);border-radius:8px;margin-bottom:7px}
+.wf-kid .av{width:17px;height:17px;border-radius:50%;background:var(--brand-soft);flex:none}
+.wf-kid .ln{height:6px;background:var(--line);border-radius:3px;flex:1}
+.wf-nav{display:flex;flex-direction:column;gap:3px}
+.wf-nav div{font-size:9.5px;color:var(--ink2);padding:3.5px 5px;border-radius:6px;display:flex;align-items:center;gap:4px}
+.wf-nav div.on{background:var(--brand-soft);color:var(--brand);font-weight:700}
+.wf-nav div.new{color:var(--green);font-weight:700}
+.wf-nav div .d{width:5px;height:5px;border-radius:2px;background:var(--line);flex:none}
+.wf-nav div.on .d{background:var(--brand)}
+.wf-nav div.new .d{background:var(--green)}
+.wf-main{display:flex;flex-direction:column}
+.wf-top{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line2)}
+.wf-top .t{font-size:11.5px;font-weight:700;color:var(--ink)}
+.wf-top .s{font-size:9px;color:var(--muted);width:90px}
+.wf-top .chips{margin-left:auto;display:flex;gap:4px}
+.wf-top .chips i{display:block;height:13px;border-radius:7px;background:var(--line2);border:1px solid var(--line)}
+.wf-body{padding:11px;display:flex;flex-direction:column;gap:9px}
+.wf-row{display:flex;gap:9px}
+.wf-card{border:1px dashed var(--line);border-radius:9px;padding:8px;background:#fff}
+.wf-card .ch{font-size:10px;font-weight:700;color:var(--ink2);display:flex;align-items:center;gap:4px;margin-bottom:6px}
+.wf-card .ch i{width:9px;height:9px;border-radius:3px;background:var(--brand-soft);display:block}
+.wf-card.new{border-color:var(--green);border-style:solid;background:var(--green-soft)}
+.wf-card.new .ch{color:#1f7a60}
+.wf-bar{height:7px;border-radius:4px;background:var(--line2);margin-bottom:5px}
+.wf-bar.s{width:60%}
+.wf-bar.xs{width:36%}
+.wf-cols{display:grid;gap:7px}
+.c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:1fr 1fr 1fr}.c4{grid-template-columns:repeat(4,1fr)}
+.wf-box{border:1px solid var(--line2);border-radius:7px;padding:6px;background:#fdfbf9}
+.wf-box .bt{font-size:8.5px;color:var(--muted);margin-bottom:4px}
+.wf-box .bb{font-size:9.5px;color:var(--ink2);font-weight:600}
+.wf-box.new{border-color:var(--green);background:var(--green-soft)}
+.wf-box.new .bb{color:#1f7a60}
+.wf-dot{width:9px;height:9px;border-radius:50%;background:var(--line);display:inline-block;margin-right:3px}
+.wf-dot.on{background:var(--brand)}
+.wf-note{font-size:9px;color:var(--muted);padding:4px 6px;border-left:2px solid var(--gold);background:#fdf8ee;border-radius:0 5px 5px 0;margin-top:5px}
+.wf-anno{font-size:11px;color:var(--ink2);margin-top:9px;display:flex;gap:7px;align-items:flex-start}
+.wf-anno b{color:var(--brand)}
+
+/* ---- 存储架构 ---- */
+.store{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
+.sc{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:13px;border-top:3px solid var(--line)}
+.sc.ls{border-top-color:var(--blue)}
+.sc.idb{border-top-color:var(--purple)}
+.sc.mem{border-top-color:var(--green)}
+.sc h3{margin:0 0 2px;font-size:13px;display:flex;align-items:center;gap:6px}
+.sc .kind{font-size:10.5px;color:var(--muted);margin-bottom:9px}
+.sc ul{margin:0;padding-left:15px}
+.sc li{font-size:11.5px;color:var(--ink2);line-height:1.7}
+.sc li b{color:var(--ink)}
+.sc .new{color:var(--green);font-weight:700}
+
+/* ---- 色板 ---- */
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px}
+.sw{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.sw .c{height:44px}
+.sw .t{padding:7px 9px}
+.sw .t b{display:block;font-size:11.5px}
+.sw .t span{font-size:10px;color:var(--muted);font-family:Consolas,monospace}
+
+.type{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:9px}
+.ty{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.ty .s{color:var(--ink);margin-bottom:3px}
+.ty .m{font-size:10px;color:var(--muted);font-family:Consolas,monospace}
+
+table.t{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--card);border-radius:12px;overflow:hidden}
+table.t th{text-align:left;font-size:11px;color:var(--muted);font-weight:700;padding:9px 12px;background:#fffaf5;border-bottom:1px solid var(--line)}
+table.t td{padding:8px 12px;border-bottom:1px solid var(--line2);vertical-align:top}
+table.t tr:last-child td{border-bottom:none}
+table.t code{font-family:Consolas,monospace;font-size:11.5px;color:#a1492a;background:#fdf3ec;padding:1px 5px;border-radius:5px}
+
+.note{border:1px dashed var(--line);border-radius:12px;padding:11px 14px;font-size:12px;color:var(--ink2);background:rgba(255,255,255,.6);margin-top:14px}
+.note b{color:var(--brand)}
+.note.g b{color:var(--green)}
+.note.blue b{color:var(--blue)}
+footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);text-align:center}
+
+@media (max-width:980px){.ia{grid-template-columns:repeat(2,1fr)}.wfwrap{grid-template-columns:1fr}.store{grid-template-columns:1fr}}
+@media (max-width:560px){.ia{grid-template-columns:1fr}.wf-app{grid-template-columns:1fr}.wf-side{border-right:none;border-bottom:1px solid var(--line2)}}
+@media print{
+  body{background:#fff}
+  .doc-nav{display:none}
+  section{break-inside:avoid;page-break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="doc-hd">
+  <h1>英语学习中心 · 网站设计图</h1>
+  <div class="meta">v2.0 · 目标态蓝图 · 生成于 2026-12-13 · 配套：流程图.html</div>
+  <p class="lead">
+    这份图描述<b>改造后的界面蓝图</b>：信息架构、布局骨架、关键页面线框、存储分区、视觉规范。
+    线框图用灰块表示「现有元素」，<b style="color:var(--green)">绿框绿块表示本次新增或改造</b>。
+    产品前提一个字没变：仍然完全离线、零安装、双击即用、数据只在这台电脑上。
+  </p>
+  <nav class="doc-nav">
+    <a href="#d1">① 信息架构</a>
+    <a href="#d2">② 布局骨架</a>
+    <a href="#d3">③ 今日任务</a>
+    <a href="#d4">④ 我的书架</a>
+    <a href="#d5">⑤ 拼读闯关</a>
+    <a href="#d6">⑥ 记录统计</a>
+    <a href="#d7">⑦ 设置备份</a>
+    <a href="#d8">⑧ 存储架构</a>
+    <a href="#d9">⑨ 视觉规范</a>
+    <a href="#d10">⑩ 响应式</a>
+  </nav>
+</header>
+
+<!-- ============ ① 信息架构 ============ -->
+<section id="d1">
+  <h2><span class="n">1</span>信息架构</h2>
+  <p class="sub">侧边栏 8 个入口不变。改造只做两件事：把「数据与备份」从设置页里独立出来成为主导航一项；把「恢复」从隐藏动作变成看得见的入口。</p>
+
+  <div class="ia">
+    <div class="iac">
+      <h3><span class="ico">📅</span>今日任务</h3>
+      <div class="desc">默认落地页。一屏说清今天要做什么。</div>
+      <ul><li>6 个任务卡（点击即勾）</li><li>「今天读什么」推荐</li><li>7 天柱状图</li><li>家长锦囊</li></ul>
+    </div>
+    <div class="iac">
+      <h3><span class="ico">📚</span>我的书架</h3>
+      <div class="desc">读、听、录三种动作的发生地。</div>
+      <ul><li>按级别排序 · 5 种筛选</li><li>读一遍 / 听读 / 录音</li><li>批量导入 · 经典书单</li></ul>
+    </div>
+    <div class="iac">
+      <h3><span class="ico">🗂️</span>经典书单</h3>
+      <div class="desc">73 套平行读物 + 已买标记。</div>
+      <ul><li>16 个 RAZ 档位分组</li><li>已买 / 未买 / 在书架</li><li>＋ 加入书架</li></ul>
+    </div>
+    <div class="iac">
+      <h3><span class="ico">🗃️</span>资料库</h3>
+      <div class="desc">把网盘清单变成资源地图。</div>
+      <ul><li>导入 filelist.txt</li><li>自动分类 / 抓级别</li><li>覆盖率分析</li></ul>
+    </div>
+    <div class="iac">
+      <h3><span class="ico">🗺️</span>资源地图</h3>
+      <div class="desc">7 个标签页，全部只读内容库。</div>
+      <ul><li>RAZ 阶梯 · 动画 · 音频</li><li>电子资源 · 免费站点</li><li>高频词 · 家长锦囊</li></ul>
+    </div>
+    <div class="iac">
+      <h3><span class="ico">🔤</span>拼读闯关</h3>
+      <div class="desc">7 个阶段，抽词卡练。</div>
+      <ul><li>阶段可展开</li><li>词卡点读（TTS）</li><li>抽卡 · 跟读录音</li></ul>
+    </div>
+    <div class="iac">
+      <h3><span class="ico">📈</span>记录统计</h3>
+      <div class="desc">回看这一路走过来的痕迹。</div>
+      <ul><li>14 天趋势 · 日历热力图</li><li>阅读明细表</li><li>录音档案</li></ul>
+    </div>
+    <div class="iac">
+      <h3><span class="ico">⚙️</span>设置备份</h3>
+      <div class="desc">孩子信息 + 数据管理。</div>
+      <ul><li>称呼 / 头像 / 级别目标</li><li>导出 / 导入 / 清空</li><li class="new">新增：存储占用条</li><li class="new">新增：快照与撤销</li></ul>
+    </div>
+    <div class="iac" style="border-color:var(--green);border-style:solid;background:var(--green-soft)">
+      <h3><span class="ico">💾</span>数据与备份<span class="tag" style="font-size:9px;padding:1px 6px;border-radius:99px;background:var(--green);color:#fff">新增</span></h3>
+      <div class="desc">把最容易出事的那部分单独拎出来。</div>
+      <ul><li class="new">存储占用可视化</li><li class="new">备份历史与恢复</li><li class="new">快照栈 / 撤销入口</li><li class="new">导入前差异预览</li></ul>
+    </div>
+    <div class="iac" style="border-color:var(--line);background:#fdfbf9">
+      <h3><span class="ico">🧭</span>后续规划</h3>
+      <div class="desc">本期不实现，先占位。</div>
+      <ul><li>多孩子（settings → children[]）</li><li>打印周报（A4 一页）</li><li>生词本 → 复习卡</li><li>PWA 装到桌面</li></ul>
+    </div>
+  </div>
+
+  <div class="note g">
+    <b>为什么把「数据与备份」提为一级入口：</b>这是唯一一个「操作错了会丢东西」的地方。
+    放在设置页最深处，等于让家长在最需要的时候找不到它。
+  </div>
+</section>
+
+<!-- ============ ② 布局骨架 ============ -->
+<section id="d2">
+  <h2><span class="n">2</span>布局骨架</h2>
+  <p class="sub">外壳结构完全保持。改造只在侧边栏多一项、在设置页内容区换结构。</p>
+
+  <div class="wf full">
+    <div class="wf-hd"><span class="dots"><i></i><i></i><i></i></span>应用外壳 · 8 视图共用<div class="tag">保持</div></div>
+    <div class="wf-app">
+      <div class="wf-side">
+        <div class="wf-brand">🌱 英语学习中心</div>
+        <div class="wf-kid"><span class="av"></span><span class="ln"></span></div>
+        <div class="wf-nav">
+          <div class="on"><span class="d"></span>今日任务</div>
+          <div><span class="d"></span>我的书架</div>
+          <div><span class="d"></span>经典书单</div>
+          <div><span class="d"></span>资料库</div>
+          <div><span class="d"></span>资源地图</div>
+          <div><span class="d"></span>拼读闯关</div>
+          <div><span class="d"></span>记录统计</div>
+          <div class="new"><span class="d"></span>数据与备份</div>
+          <div><span class="d"></span>设置备份</div>
+        </div>
+      </div>
+      <div class="wf-main">
+        <div class="wf-top">
+          <span class="t">今日任务</span><span class="s">把今天该做的事变少</span>
+          <span class="chips"><i style="width:34px"></i><i style="width:30px"></i><i style="width:36px"></i></span>
+        </div>
+        <div class="wf-body">
+          <div class="wf-row">
+            <div class="wf-cols c4" style="flex:1">
+              <div class="wf-box"><div class="bt">完成度</div><div class="bb">4 / 6</div></div>
+              <div class="wf-box"><div class="bt">连续打卡</div><div class="bb">🔥 12 天</div></div>
+              <div class="wf-box"><div class="bt">本周</div><div class="bb">35 分钟</div></div>
+              <div class="wf-box"><div class="bt">累计星星</div><div class="bb">⭐ 218</div></div>
+            </div>
+          </div>
+          <div class="wf-row">
+            <div class="wf-card" style="flex:1.4">
+              <div class="ch"><i></i>今日任务</div>
+              <div class="wf-cols c2">
+                <div class="wf-box"><div class="bt">✔</div><div class="bb">听读 1 本</div></div>
+                <div class="wf-box"><div class="bt">✔</div><div class="bb">朗读 1 本</div></div>
+                <div class="wf-box"><div class="bt">○</div><div class="bb">拼读 5 分钟</div></div>
+                <div class="wf-box"><div class="bt">○</div><div class="bb">跟读录音 1 段</div></div>
+                <div class="wf-box"><div class="bt">○</div><div class="bb">看动画 15 分钟</div></div>
+                <div class="wf-box"><div class="bt">○</div><div class="bb">高频词 5 个</div></div>
+              </div>
+            </div>
+            <div class="wf-card" style="flex:1">
+              <div class="ch"><i></i>今天读什么</div>
+              <div class="wf-box" style="margin-bottom:5px"><div class="bt">到期复习 · 逾期 2 天</div><div class="bb">The Big Cat</div></div>
+              <div class="wf-box" style="margin-bottom:5px"><div class="bt">当前级别 · 未读</div><div class="bb">A Day at the Park</div></div>
+              <div class="wf-note">按逾期天数与级别排序，最多推 3 本</div>
+            </div>
+          </div>
+          <div class="wf-row">
+            <div class="wf-card" style="flex:1"><div class="ch"><i></i>最近 7 天</div><div class="wf-bar"></div><div class="wf-bar s"></div></div>
+            <div class="wf-card" style="flex:1"><div class="ch"><i></i>家长锦囊</div><div class="wf-bar"></div><div class="wf-bar xs"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wf-anno"><b>①</b><span>侧边栏新增「数据与备份」一项，插在「记录统计」与「设置备份」之间——离统计近、离设置近。</span></div>
+  <div class="wf-anno"><b>②</b><span>顶栏三枚 chip（星星 / 连击 / 分钟）保持不动，是家长开页面第一眼要看到的东西。</span></div>
+  <div class="wf-anno"><b>③</b><span>内容区保持「KPI 行 → 主卡行 → 次卡行」三段式，这是现在读起来最顺的结构。</span></div>
+</section>
+
+<!-- ============ ③ 今日任务 ============ -->
+<section id="d3">
+  <h2><span class="n">3</span>今日任务（默认页）</h2>
+  <p class="sub">这一页不改版式，只补一个东西：把「今天读什么」的推荐理由说清楚。</p>
+
+  <div class="wfwrap">
+    <div class="wf">
+      <div class="wf-hd"><span class="dots"><i></i><i></i><i></i></span>今日任务 · 卡片区<div class="tag">保持</div></div>
+      <div class="wf-app">
+        <div class="wf-side">
+          <div class="wf-brand">🌱 英语学习中心</div>
+          <div class="wf-kid"><span class="av"></span><span class="ln"></span></div>
+          <div class="wf-nav"><div class="on"><span class="d"></span>今日任务</div><div><span class="d"></span>我的书架</div><div><span class="d"></span>经典书单</div><div><span class="d"></span>资料库</div><div><span class="d"></span>资源地图</div><div><span class="d"></span>拼读闯关</div><div><span class="d"></span>记录统计</div><div class="new"><span class="d"></span>数据与备份</div><div><span class="d"></span>设置备份</div></div>
+        </div>
+        <div class="wf-main">
+          <div class="wf-top"><span class="t">今日任务</span><span class="s">把今天该做的事变少</span><span class="chips"><i style="width:34px"></i><i style="width:30px"></i><i style="width:36px"></i></span></div>
+          <div class="wf-body">
+            <div class="wf-cols c4">
+              <div class="wf-box"><div class="bt">完成度</div><div class="bb">4/6</div></div>
+              <div class="wf-box"><div class="bt">连击</div><div class="bb">🔥 12</div></div>
+              <div class="wf-box"><div class="bt">本周</div><div class="bb">35′</div></div>
+              <div class="wf-box"><div class="bt">星星</div><div class="bb">⭐ 218</div></div>
+            </div>
+            <div class="wf-card"><div class="ch"><i></i>今日任务 · 6 项</div>
+              <div class="wf-cols c3">
+                <div class="wf-box"><div class="bt">✔ 已完成</div><div class="bb">🎧 听读</div></div>
+                <div class="wf-box"><div class="bt">✔ 已完成</div><div class="bb">📖 朗读</div></div>
+                <div class="wf-box"><div class="bt">待完成</div><div class="bb">🔤 拼读</div></div>
+                <div class="wf-box"><div class="bt">待完成</div><div class="bb">🎙️ 跟读</div></div>
+                <div class="wf-box"><div class="bt">待完成</div><div class="bb">📺 动画</div></div>
+                <div class="wf-box"><div class="bt">待完成</div><div class="bb">👀 高频词</div></div>
+              </div>
+            </div>
+            <div class="wf-card new"><div class="ch"><i></i>今天读什么 · 带理由</div>
+              <div class="wf-box new" style="margin-bottom:5px"><div class="bt">该复习 · 逾期 2 天 · 已读 2 遍</div><div class="bb">The Big Cat</div></div>
+              <div class="wf-box" style="margin-bottom:5px"><div class="bt">当前级别 B · 未读过</div><div class="bb">A Day at the Park</div></div>
+              <div class="wf-note">新增：每条推荐都写明「为什么是它」——是到期了，还是新书</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="wf">
+      <div class="wf-hd"><span class="dots"><i></i><i></i><i></i></span>今日任务 · 底部卡<div class="tag">保持</div></div>
+      <div class="wf-app">
+        <div class="wf-side">
+          <div class="wf-brand">🌱 英语学习中心</div>
+          <div class="wf-kid"><span class="av"></span><span class="ln"></span></div>
+          <div class="wf-nav"><div class="on"><span class="d"></span>今日任务</div><div><span class="d"></span>我的书架</div><div><span class="d"></span>经典书单</div><div><span class="d"></span>资料库</div><div><span class="d"></span>资源地图</div><div><span class="d"></span>拼读闯关</div><div><span class="d"></span>记录统计</div><div class="new"><span class="d"></span>数据与备份</div><div><span class="d"></span>设置备份</div></div>
+        </div>
+        <div class="wf-main">
+          <div class="wf-top"><span class="t">今日任务</span><span class="s">把今天该做的事变少</span><span class="chips"><i style="width:34px"></i><i style="width:30px"></i><i style="width:36px"></i></span></div>
+          <div class="wf-body">
+            <div class="wf-card"><div class="ch"><i></i>最近 7 天</div>
+              <div class="wf-cols c2" style="align-items:end">
+                <div class="wf-box"><div class="bt">一</div><div class="bb">▂▄█</div></div>
+                <div class="wf-box"><div class="bt">二</div><div class="bb">▄█▄</div></div>
+                <div class="wf-box"><div class="bt">三</div><div class="bb">▂▄▂</div></div>
+                <div class="wf-box"><div class="bt">四</div><div class="bb">████</div></div>
+                <div class="wf-box"><div class="bt">五</div><div class="bb">▄██</div></div>
+                <div class="wf-box"><div class="bt">六</div><div class="bb">▂▄█</div></div>
+                <div class="wf-box"><div class="bt">日</div><div class="bb">███</div></div>
+              </div>
+            </div>
+            <div class="wf-card"><div class="ch"><i></i>家长锦囊</div><div class="wf-bar"></div><div class="wf-bar s"></div><div class="wf-bar xs"></div></div>
+            <div class="wf-card"><div class="ch"><i></i>今日已读</div><div class="wf-bar" style="width:80%"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wf-anno"><b>①</b><span>「今天读什么」每条加一行理由（该复习·逾期 N 天 / 当前级别·未读过），家长不用猜。</span></div>
+  <div class="wf-anno"><b>②</b><span>任务卡点击即勾的交互保持不变——这是每天用得最多的动作，不能变慢、不能多一步。</span></div>
+</section>
+
+<!-- ============ ④ 我的书架 ============ -->
+<section id="d4">
+  <h2><span class="n">4</span>我的书架</h2>
+  <p class="sub">读、听、录都在这里发生。改造重点：录完音要能立刻回放，并且要能撤销误删的书。</p>
+
+  <div class="wfwrap">
+    <div class="wf">
+      <div class="wf-hd"><span class="dots"><i></i><i></i><i></i></span>我的书架 · 列表<div class="tag">保持</div></div>
+      <div class="wf-app">
+        <div class="wf-side">
+          <div class="wf-brand">🌱 英语学习中心</div>
+          <div class="wf-kid"><span class="av"></span><span class="ln"></span></div>
+          <div class="wf-nav"><div><span class="d"></span>今日任务</div><div class="on"><span class="d"></span>我的书架</div><div><span class="d"></span>经典书单</div><div><span class="d"></span>资料库</div><div><span class="d"></span>资源地图</div><div><span class="d"></span>拼读闯关</div><div><span class="d"></span>记录统计</div><div class="new"><span class="d"></span>数据与备份</div><div><span class="d"></span>设置备份</div></div>
+        </div>
+        <div class="wf-main">
+          <div class="wf-top"><span class="t">我的书架</span><span class="s">读过的都在这里</span><span class="chips"><i style="width:34px"></i></span></div>
+          <div class="wf-body">
+            <div class="wf-row">
+              <div class="wf-card" style="flex:1">
+                <div class="ch"><i></i>书架</div>
+                <div class="wf-cols c2" style="margin-bottom:7px">
+                  <div class="wf-box"><div class="bt">全部</div><div class="bb">42 本</div></div>
+                  <div class="wf-box"><div class="bt">待复习</div><div class="bb">6 本</div></div>
+                </div>
+                <div class="wf-box" style="margin-bottom:5px"><div class="bt">RAZ B · 已读 2 遍 · 上次 8/1 · 下次复习 8/5</div><div class="bb">The Big Cat</div></div>
+                <div class="wf-box" style="margin-bottom:5px"><div class="bt">RAZ B · 已读 3 遍 · 达标</div><div class="bb">A Day at the Park</div></div>
+                <div class="wf-box"><div class="bt">经典 · 0 遍 · 新书</div><div class="bb">Brown Bear, Brown Bear</div></div>
+              </div>
+              <div class="wf-card" style="flex:.9">
+                <div class="ch"><i></i>操作区</div>
+                <div class="wf-box" style="margin-bottom:5px"><div class="bt">朗读</div><div class="bb">📖 读一遍</div></div>
+                <div class="wf-box" style="margin-bottom:5px"><div class="bt">听力</div><div class="bb">🎧 听读</div></div>
+                <div class="wf-box" style="margin-bottom:5px"><div class="bt">口语</div><div class="bb">🎙️ 跟读录音</div></div>
+                <div class="wf-box"><div class="bt">状态</div><div class="bb">✓ 标记已掌握</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="wf">
+      <div class="wf-hd"><span class="dots"><i></i><i></i><i></i></span>新增：撤销与录音回放<div class="tag new">新增</div></div>
+      <div class="wf-app">
+        <div class="wf-side">
+          <div class="wf-brand">🌱 英语学习中心</div>
+          <div class="wf-kid"><span class="av"></span><span class="ln"></span></div>
+          <div class="wf-nav"><div><span class="d"></span>今日任务</div><div class="on"><span class="d"></span>我的书架</div><div><span class="d"></span>经典书单</div><div><span class="d"></span>资料库</div><div><span class="d"></span>资源地图</div><div><span class="d"></span>拼读闯关</div><div><span class="d"></span>记录统计</div><div class="new"><span class="d"></span>数据与备份</div><div><span class="d"></span>设置备份</div></div>
+        </div>
+        <div class="wf-main">
+          <div class="wf-top"><span class="t">我的书架</span><span class="s">读过的都在这里</span><span class="chips"><i style="width:34px"></i></span></div>
+          <div class="wf-body">
+            <div class="wf-card new"><div class="ch"><i></i>删除确认 · 带撤销</div>
+              <div class="wf-bar" style="width:90%"></div>
+              <div class="wf-note">删除《Brown Bear》后，底部弹出「已删除 · 撤销」提示条（10 秒），同时写入快照栈</div>
+            </div>
+            <div class="wf-card new"><div class="ch"><i></i>录音回放条</div>
+              <div class="wf-box new"><div class="bt">The Big Cat · 0:12 · 今天 19:20</div><div class="bb">▶ 播放　🗑 删除</div></div>
+              <div class="wf-note">新增：录音独立存储后可直接回放，不再需要先导出才能听到</div>
+            </div>
+            <div class="wf-card"><div class="ch"><i></i>批量导入</div><div class="wf-bar"></div><div class="wf-bar s"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wf-anno"><b>①</b><span>删除操作从「确认弹窗 → 直接删」改为「确认 → 删 → 提示条可撤销」，确认弹窗保留，但补了退路。</span></div>
+  <div class="wf-anno"><b>②</b><span>录音回放条是 P2 录音分离存储后自然得到的能力，界面位置不变。</span></div>
+</section>
+
+<!-- ============ ⑤ 拼读闯关 ============ -->
+<section id="d5">
+  <h2><span class="n">5</span>拼读闯关</h2>
+  <p class="sub">7 个阶段，词卡点读用浏览器 TTS。保持不变——这块家长反馈最好，别动。</p>
+
+  <div class="wf full">
+    <div class="wf-hd"><span class="dots"><i></i><i></i><i></i></span>拼读闯关 · 阶段展开<div class="tag">保持</div></div>
+    <div class="wf-app">
+      <div class="wf-side">
+        <div class="wf-brand">🌱 英语学习中心</div>
+        <div class="wf-kid"><span class="av"></span><span class="ln"></span></div>
+        <div class="wf-nav"><div><span class="d"></span>今日任务</div><div><span class="d"></span>我的书架</div><div><span class="d"></span>经典书单</div><div><span class="d"></span>资料库</div><div><span class="d"></span>资源地图</div><div class="on"><span class="d"></span>拼读闯关</div><div><span class="d"></span>记录统计</div><div class="new"><span class="d"></span>数据与备份</div><div><span class="d"></span>设置备份</div></div>
+      </div>
+      <div class="wf-main">
+        <div class="wf-top"><span class="t">拼读闯关</span><span class="s">7 个阶段，一次只练 10 个词</span><span class="chips"><i style="width:30px"></i></span></div>
+        <div class="wf-body">
+          <div class="wf-card"><div class="ch"><i></i>第 1 阶段 · 字母音（已展开）</div>
+            <div class="wf-cols c4">
+              <div class="wf-box"><div class="bt">✔</div><div class="bb">cat</div></div>
+              <div class="wf-box"><div class="bt">✔</div><div class="bb">dog</div></div>
+              <div class="wf-box"><div class="bt">○</div><div class="bb">sun</div></div>
+              <div class="wf-box"><div class="bt">○</div><div class="bb">bed</div></div>
+              <div class="wf-box"><div class="bt">○</div><div class="bb">hen</div></div>
+              <div class="wf-box"><div class="bt">○</div><div class="bb">pig</div></div>
+              <div class="wf-box"><div class="bt">○</div><div class="bb">box</div></div>
+              <div class="wf-box"><div class="bt">○</div><div class="bb">fox</div></div>
+            </div>
+          </div>
+          <div class="wf-row">
+            <div class="wf-box" style="flex:1"><div class="bt">第 2 阶段 · CVC 混音</div><div class="bb">12 / 30 词</div></div>
+            <div class="wf-box" style="flex:1"><div class="bt">第 3 阶段 · 辅音组合</div><div class="bb">未开始</div></div>
+            <div class="wf-box" style="flex:1"><div class="bt">第 4 阶段 · Magic e</div><div class="bb">未开始</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wf-anno"><b>①</b><span>阶段卡片折叠展开、词卡点读发 TTS、抽词卡——这一页本期一行不改。</span></div>
+  <div class="wf-anno"><b>②</b><span>唯一要注意的是：拼读进度 <code>phonics / phonicsWords</code> 属于「合并导入必须覆盖」的那几类，导入备份时不能丢。</span></div>
+</section>
+
+<!-- ============ ⑥ 记录统计 ============ -->
+<section id="d6">
+  <h2><span class="n">6</span>记录统计</h2>
+  <p class="sub">回看用。改造重点只有一个：录音列表要能直接播（依赖 P2 分离存储）。</p>
+
+  <div class="wfwrap">
+    <div class="wf">
+      <div class="wf-hd"><span class="dots"><i></i><i></i><i></i></span>记录统计<div class="tag">保持</div></div>
+      <div class="wf-app">
+        <div class="wf-side">
+          <div class="wf-brand">🌱 英语学习中心</div>
+          <div class="wf-kid"><span class="av"></span><span class="ln"></span></div>
+          <div class="wf-nav"><div><span class="d"></span>今日任务</div><div><span class="d"></span>我的书架</div><div><span class="d"></span>经典书单</div><div><span class="d"></span>资料库</div><div><span class="d"></span>资源地图</div><div><span class="d"></span>拼读闯关</div><div class="on"><span class="d"></span>记录统计</div><div class="new"><span class="d"></span>数据与备份</div><div><span class="d"></span>设置备份</div></div>
+        </div>
+        <div class="wf-main">
+          <div class="wf-top"><span class="t">记录统计</span><span class="s">这一路走过来的痕迹</span><span class="chips"><i style="width:30px"></i></span></div>
+          <div class="wf-body">
+            <div class="wf-card"><div class="ch"><i></i>最近 14 天</div><div class="wf-bar"></div><div class="wf-bar s"></div></div>
+            <div class="wf-card"><div class="ch"><i></i>2026 年 8 月</div>
+              <div class="wf-cols c4">
+                <div class="wf-box"><div class="bt">周一</div><div class="bb"><span class="wf-dot on"></span></div></div>
+                <div class="wf-box"><div class="bt">周二</div><div class="bb"><span class="wf-dot on"></span></div></div>
+                <div class="wf-box"><div class="bt">周三</div><div class="bb"><span class="wf-dot"></span></div></div>
+                <div class="wf-box"><div class="bt">周四</div><div class="bb"><span class="wf-dot on"></span></div></div>
+              </div>
+            </div>
+            <div class="wf-card"><div class="ch"><i></i>阅读明细</div><div class="wf-bar"></div><div class="wf-bar s"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="wf">
+      <div class="wf-hd"><span class="dots"><i></i><i></i><i></i></span>新增：录音档案可直接播放<div class="tag new">新增</div></div>
+      <div class="wf-app">
+        <div class="wf-side">
+          <div class="wf-brand">🌱 英语学习中心</div>
+          <div class="wf-kid"><span class="av"></span><span class="ln"></span></div>
+          <div class="wf-nav"><div><span class="d"></span>今日任务</div><div><span class="d"></span>我的书架</div><div><span class="d"></span>经典书单</div><div><span class="d"></span>资料库</div><div><span class="d"></span>资源地图</div><div><span class="d"></span>拼读闯关</div><div class="on"><span class="d"></span>记录统计</div><div class="new"><span class="d"></span>数据与备份</div><div><span class="d"></span>设置备份</div></div>
+        </div>
+        <div class="wf-main">
+          <div class="wf-top"><span class="t">记录统计</span><span class="s">这一路走过来的痕迹</span><span class="chips"><i style="width:30px"></i></span></div>
+          <div class="wf-body">
+            <div class="wf-card new"><div class="ch"><i></i>录音档案</div>
+              <div class="wf-box new" style="margin-bottom:5px"><div class="bt">The Big Cat · 0:12 · 8/1</div><div class="bb">▶ 播放　🗑</div></div>
+              <div class="wf-box new" style="margin-bottom:5px"><div class="bt">拼读阶段 1 · 0:08 · 7/30</div><div class="bb">▶ 播放　🗑</div></div>
+              <div class="wf-note">新增：独立存储后按 id 取 Blob 直接播，不用先导出再看</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ⑦ 设置与数据 ============ -->
+<section id="d7">
+  <h2><span class="n">7</span>设置备份 &amp; 数据与备份</h2>
+  <p class="sub">拆成两个页面：设置管「孩子」，数据管「数据」。这是本次唯一的信息架构改动。</p>
+
+  <div class="wfwrap">
+    <div class="wf">
+      <div class="wf-hd"><span class="dots"><i></i><i></i><i></i></span>设置备份（瘦身）<div class="tag">改造</div></div>
+      <div class="wf-app">
+        <div class="wf-side">
+          <div class="wf-brand">🌱 英语学习中心</div>
+          <div class="wf-kid"><span class="av"></span><span class="ln"></span></div>
+          <div class="wf-nav"><div><span class="d"></span>今日任务</div><div><span class="d"></span>我的书架</div><div><span class="d"></span>经典书单</div><div><span class="d"></span>资料库</div><div><span class="d"></span>资源地图</div><div><span class="d"></span>拼读闯关</div><div><span class="d"></span>记录统计</div><div class="new"><span class="d"></span>数据与备份</div><div class="on"><span class="d"></span>设置备份</div></div>
+        </div>
+        <div class="wf-main">
+          <div class="wf-top"><span class="t">设置备份</span><span class="s">孩子信息与目标</span><span class="chips"></span></div>
+          <div class="wf-body">
+            <div class="wf-card"><div class="ch"><i></i>孩子信息与目标</div>
+              <div class="wf-box" style="margin-bottom:5px"><div class="bt">称呼</div><div class="bb">小小读者</div></div>
+              <div class="wf-box" style="margin-bottom:5px"><div class="bt">头像</div><div class="bb">🐰 🐱 🐶 🦊</div></div>
+              <div class="wf-box"><div class="bt">当前级别 / 目标</div><div class="bb">B → G</div></div>
+            </div>
+            <div class="wf-card"><div class="ch"><i></i>每日目标</div><div class="wf-box"><div class="bt">每日分钟 / 每本计分钟</div><div class="bb">20 / 10</div></div></div>
+            <div class="wf-card"><div class="ch"><i></i>使用说明</div><div class="wf-bar"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="wf">
+      <div class="wf-hd"><span class="dots"><i></i><i></i><i></i></span>数据与备份（新增）<div class="tag new">新增</div></div>
+      <div class="wf-app">
+        <div class="wf-side">
+          <div class="wf-brand">🌱 英语学习中心</div>
+          <div class="wf-kid"><span class="av"></span><span class="ln"></span></div>
+          <div class="wf-nav"><div><span class="d"></span>今日任务</div><div><span class="d"></span>我的书架</div><div><span class="d"></span>经典书单</div><div><span class="d"></span>资料库</div><div><span class="d"></span>资源地图</div><div><span class="d"></span>拼读闯关</div><div><span class="d"></span>记录统计</div><div class="on new"><span class="d"></span>数据与备份</div><div><span class="d"></span>设置备份</div></div>
+        </div>
+        <div class="wf-main">
+          <div class="wf-top"><span class="t">数据与备份</span><span class="s">数据只在这台电脑上</span><span class="chips"></span></div>
+          <div class="wf-body">
+            <div class="wf-card new"><div class="ch"><i></i>存储占用</div>
+              <div class="wf-box new"><div class="bt">已用 3.6 MB / 约 5 MB（浏览器上限）</div><div class="bb">██████████░░░░ 72%</div></div>
+              <div class="wf-note">新增：把配额从「看不见的墙」变成一条看得见的进度条</div>
+            </div>
+            <div class="wf-card new"><div class="ch"><i></i>备份与恢复</div>
+              <div class="wf-box new" style="margin-bottom:5px"><div class="bt">上次备份 · 3 天前</div><div class="bb">⬇️ 导出　⬆️ 恢复</div></div>
+              <div class="wf-box" style="margin-bottom:5px"><div class="bt">恢复方式</div><div class="bb">合并 / 覆盖（覆盖前先快照）</div></div>
+              <div class="wf-note">新增：恢复前先出差异预览，再决定合并还是覆盖</div>
+            </div>
+            <div class="wf-card new"><div class="ch"><i></i>撤销与快照</div>
+              <div class="wf-box new"><div class="bt">最近快照</div><div class="bb">3 份 · 可回到任意一份</div></div></div>
+            <div class="wf-card"><div class="ch"><i></i>危险操作</div><div class="wf-box"><div class="bt">清空所有数据</div><div class="bb">🗑 清空</div></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wf-anno"><b>①</b><span>「数据备份」整块从设置页搬走，设置页只剩孩子信息和使用说明——两页各管一件事。</span></div>
+  <div class="wf-anno"><b>②</b><span>存储占用条是这次改造里最有说服力的一处 UI：把「本地空间快满了」从事后报错变成事前可见。</span></div>
+  <div class="wf-anno"><b>③</b><span>清空仍然保留，但清空前自动快照，家长误点也能找回来。</span></div>
+</section>
+
+<!-- ============ ⑧ 存储架构 ============ -->
+<section id="d8">
+  <h2><span class="n">8</span>存储架构</h2>
+  <p class="sub">界面看不见的部分，但决定了上面所有交互能不能稳。改造前后对照。</p>
+
+  <div class="store">
+    <div class="sc mem">
+      <h3>内存 <small style="font-size:10px;color:var(--muted);font-weight:400">ELS.state</small></h3>
+      <div class="kind">单一数据源 S（保持）</div>
+      <ul>
+        <li>books / logs / days</li>
+        <li>recs / checklist / ebookLinks</li>
+        <li>phonics / sight / vault</li>
+        <li>settings / meta</li>
+        <li class="new">＋ 派生的 logs 索引 Map</li>
+      </ul>
+    </div>
+    <div class="sc ls">
+      <h3>localStorage</h3>
+      <div class="kind">结构化数据，无大对象</div>
+      <ul>
+        <li>key <code>els_v2</code></li>
+        <li>只放结构化数据</li>
+        <li>典型体积 <b>&lt; 100 KB</b></li>
+        <li class="new">＋ 写入前体积预检</li>
+        <li class="new">＋ 版本号随 key 走</li>
+      </ul>
+    </div>
+    <div class="sc idb">
+      <h3>IndexedDB</h3>
+      <div class="kind">大对象与历史</div>
+      <ul>
+        <li class="new">recs 表：录音 Blob</li>
+        <li class="new">snapshots 表：快照栈（最近 10 份）</li>
+        <li class="new">vault 表：8000 条清单</li>
+        <li>读不到 / 不支持时自动退回 localStorage</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>改造前后的存储对比</h3>
+  <table class="t">
+    <thead><tr><th style="width:22%">维度</th><th>改造前</th><th>改造后</th></tr></thead>
+    <tbody>
+      <tr><td>存储位置</td><td>全部塞进一个 localStorage key</td><td>结构化数据与录音分域</td></tr>
+      <tr><td>单次写入体积</td><td>最大 ~3.6 M 字符</td><td>典型 &lt; 100 KB</td></tr>
+      <tr><td>写失败的后果</td><td><b style="color:var(--brand)">整包丢失，只弹 toast</b></td><td>元数据写得下；大对象失败可单独重试</td></tr>
+      <tr><td>配额风险</td><td>应用自设上限已高于浏览器配额</td><td>写入前预检 + 占用条提前预警</td></tr>
+      <tr><td>备份格式</td><td>state 全量 JSON</td><td><b>不变</b>（录音仍以 base64 内联，换电脑照样能恢复）</td></tr>
+      <tr><td>版本识别</td><td>导出写了 schemaVersion，导入不看</td><td>导入按版本走迁移阶梯</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note blue">
+    <b>兼容性底线：</b>改造后仍能读取 <code>els_v1</code> 的旧数据，并自动升到新结构；
+    旧的备份 JSON 也能导入。家长不需要做任何事。
+  </div>
+</section>
+
+<!-- ============ ⑨ 视觉规范 ============ -->
+<section id="d9">
+  <h2><span class="n">9</span>视觉规范</h2>
+  <p class="sub">现有配色与圆角已经挺舒服，保持。只补三样：状态色、间距刻度、组件清单。</p>
+
+  <div class="swatches">
+    <div class="sw"><div class="c" style="background:#fbf6f0"></div><div class="t"><b>背景</b><span>#fbf6f0</span></div></div>
+    <div class="sw"><div class="c" style="background:#fff;border-bottom:1px solid #eddfd2"></div><div class="t"><b>卡片</b><span>#ffffff</span></div></div>
+    <div class="sw"><div class="c" style="background:#e9663f"></div><div class="t"><b>主色 · 品牌橙</b><span>#e9663f</span></div></div>
+    <div class="sw"><div class="c" style="background:#fdeee7"></div><div class="t"><b>主色浅底</b><span>#fdeee7</span></div></div>
+    <div class="sw"><div class="c" style="background:#2f9e7e"></div><div class="t"><b>绿 · 已完成</b><span>#2f9e7e</span></div></div>
+    <div class="sw"><div class="c" style="background:#4a7ec7"></div><div class="t"><b>蓝 · 学习中</b><span>#4a7ec7</span></div></div>
+    <div class="sw"><div class="c" style="background:#d99a12"></div><div class="t"><b>金 · 待办/警示</b><span>#d99a12</span></div></div>
+    <div class="sw"><div class="c" style="background:#8a6fc4"></div><div class="t"><b>紫 · 已掌握</b><span>#8a6fc4</span></div></div>
+    <div class="sw"><div class="c" style="background:#2b2422"></div><div class="t"><b>正文</b><span>#2b2422</span></div></div>
+    <div class="sw"><div class="c" style="background:#6b5d57"></div><div class="t"><b>次级文字</b><span>#6b5d57</span></div></div>
+    <div class="sw"><div class="c" style="background:#a1908a"></div><div class="t"><b>弱化文字</b><span>#a1908a</span></div></div>
+    <div class="sw"><div class="c" style="background:#eddfd2"></div><div class="t"><b>分割线</b><span>#eddfd2</span></div></div>
+  </div>
+
+  <h3>字号与字重</h3>
+  <div class="type">
+    <div class="ty"><div class="s" style="font-size:29px;font-weight:700;letter-spacing:-.6px">大标题</div><div class="m">29px / 700 / 页面标题</div></div>
+    <div class="ty"><div class="s" style="font-size:19px;font-weight:700">区块标题</div><div class="m">19px / 700</div></div>
+    <div class="ty"><div class="s" style="font-size:14px;font-weight:600">卡片标题</div><div class="m">14px / 600</div></div>
+    <div class="ty"><div class="s" style="font-size:14px">正文</div><div class="m">14px / 400 / 行高 1.65</div></div>
+    <div class="ty"><div class="s" style="font-size:12.5px;color:var(--ink2)">次级文字</div><div class="m">12.5px / 400</div></div>
+    <div class="ty"><div class="s" style="font-size:11.5px;color:var(--muted)">辅助说明</div><div class="m">11.5px / 400</div></div>
+  </div>
+
+  <h3>间距与圆角刻度</h3>
+  <table class="t">
+    <thead><tr><th style="width:26%">令牌</th><th style="width:22%">值</th><th>用在哪</th></tr></thead>
+    <tbody>
+      <tr><td>页面留白</td><td>38px 22px 90px</td><td>内容区外边距</td></tr>
+      <tr><td>内容最大宽</td><td>1120px</td><td>居中容器</td></tr>
+      <tr><td>卡片圆角</td><td>12–13px</td><td>各级卡片</td></tr>
+      <tr><td>按钮圆角</td><td>9px</td><td>常规按钮</td></tr>
+      <tr><td>药丸圆角</td><td>99px</td><td>标签、chip</td></tr>
+      <tr><td>卡片间距</td><td>9–11px</td><td>网格 gap</td></tr>
+      <tr><td>块间距</td><td>14–18px</td><td>卡片内元素</td></tr>
+    </tbody>
+  </table>
+
+  <h3>组件清单（改造后）</h3>
+  <table class="t">
+    <thead><tr><th style="width:26%">组件</th><th style="width:12%">状态</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>任务卡</td><td>保持</td><td>点击即勾，勾满 6 项撒花</td></tr>
+      <tr><td>书卡 / 进度点</td><td>保持</td><td>小圆点表示目标遍数</td></tr>
+      <tr><td>状态徽章</td><td>保持</td><td>新/学习/到期/达标/已掌握</td></tr>
+      <tr><td>Toast + 撤销按钮</td><td><b style="color:var(--green)">扩展</b></td><td>限时 10 秒的撤销条</td></tr>
+      <tr><td>存储占用条</td><td><b style="color:var(--green)">新增</b></td><td>百分比进度 + 阈值提示</td></tr>
+      <tr><td>差异预览表</td><td><b style="color:var(--green)">新增</b></td><td>导入前列出将新增/覆盖/保留</td></tr>
+      <tr><td>快照列表</td><td><b style="color:var(--green)">新增</b></td><td>可回到任意一份快照</td></tr>
+      <tr><td>推荐理由行</td><td><b style="color:var(--green)">新增</b></td><td>「该复习·逾期 2 天」</td></tr>
+      <tr><td>录音回放条</td><td><b style="color:var(--green)">新增</b></td><td>独立存储后可直接播</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ ⑩ 响应式 ============ -->
+<section id="d10">
+  <h2><span class="n">10</span>响应式与移动端</h2>
+  <p class="sub">现在是桌面优先（侧边栏固定）。保持这个前提，但补一条手机可用的规则。</p>
+
+  <table class="t">
+    <thead><tr><th style="width:22%">断点</th><th style="width:26%">布局</th><th>注意</th></tr></thead>
+    <tbody>
+      <tr><td>&gt; 900px</td><td>侧边栏 118px + 主区</td><td>主力场景，家长在电脑上用</td></tr>
+      <tr><td>560–900px</td><td>侧边栏收窄为图标条</td><td>8 个入口用图标 + tooltip</td></tr>
+      <tr><td>&lt; 560px</td><td>侧边栏折叠为顶部抽屉</td><td>主卡改为单列；录音按钮加大到 44px</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    <b>手机端的定位要写清楚：</b>把 <code>index.html</code> 发到手机能用，但数据各存各的、不会同步。
+    所以手机端只适合「出门时临时看/听」，别指望在上面记录——这一点在页面上写一行小字，别让家长以为记了却没同步。
+  </div>
+</section>
+
+<footer>
+  英语学习中心 · 网站设计图 v2.0（目标态）<br>
+  配套：流程图.html（行为）· 设计说明书.md（字段与算法）· 使用说明.md（家长视角）
+</footer>
+
+</div>
+</body>
+</html>

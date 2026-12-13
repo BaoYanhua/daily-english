@@ -10,3 +10,6 @@
 
 # build.js 自动生成的语法校验副本，不入库
 build/_bundle-check.js
+
+# 由 Edge 无头模式导出的可打印版本，可随时从 HTML 重新生成，不入库
+*.pdf
