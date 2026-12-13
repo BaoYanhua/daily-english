@@ -12,6 +12,7 @@ import { SESSION_TO_TASK, isActiveTask } from "../shared/tasks.ts";
 import { buildShelf } from "./shelf.ts";
 import { buildWeek, buildCalendar } from "./stats.ts";
 import { importV1 } from "./importV1.ts";
+import { buildCoverage } from "./coverage.ts";
 import {
   buildShelfBooks,
   addBook,
@@ -529,6 +530,9 @@ export function createApp(opts: AppOptions): http.Server {
           return sendJson(res, 400, { error: "bad year/month" });
         }
         return sendJson(res, 200, buildCalendar(db, child.id, year, month));
+      }
+      if (p === "/api/coverage" && method === "GET") {
+        return sendJson(res, 200, buildCoverage(db));
       }
       /* ---------------- 今日任务台 ---------------- */
 

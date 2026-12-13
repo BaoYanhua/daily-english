@@ -146,6 +146,30 @@ export interface ResourceStats {
   roots: Array<{ id: string; name: string; path: string; files: number; last_scan_at: string | null }>;
 }
 
+
+/* ---------------- 覆盖率 ---------------- */
+
+export interface CoverageItem {
+  id: string;
+  name: string;
+  sub: string;
+  level: string;
+  matched: boolean;
+  matchedBy: string;
+}
+
+export interface CoveragePayload {
+  catalog: CoverageItem[];
+  classics: CoverageItem[];
+  byLevel: Array<{ level: string; files: number }>;
+  stats: {
+    resources: number;
+    catalogTotal: number;
+    catalogOwned: number;
+    classicsTotal: number;
+    classicsOwned: number;
+  };
+}
 /* ---------------- 书架（书本） ---------------- */
 
 export type BookStatus = "new" | "learning" | "due" | "solid" | "mastered";
@@ -251,6 +275,7 @@ export const api = {
     return req<{ rows: ResourceRow[]; total: number }>("/api/resources" + (s ? "?" + s : ""));
   },
   resourceStats: () => req<ResourceStats>("/api/resources/stats"),
+  coverage: () => req<CoveragePayload>("/api/coverage"),
   completeTask: (body: { task: string; done?: boolean; itemId?: string }) =>
     postJson<{ ok: boolean; task: TodayTask | null; stats: TodayStats }>("/api/today/complete", body),
 

@@ -16,6 +16,7 @@ import {
   resourceStats,
   resolveResourceFile,
 } from "../src/server/resources.ts";
+import { buildCoverage } from "../src/server/coverage.ts";
 
 function makeEnv(): { root: string; db: DatabaseSync; close: () => void } {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "els-res-"));
@@ -266,6 +267,58 @@ test("文件定位：能取到磁盘绝对路径", () => {
     assert.ok(file, "应能定位到文件");
     assert.ok(fs.existsSync(file!.absPath));
     assert.ok(file!.absPath.startsWith(media));
+  } finally {
+    env.close();
+  }
+});
+
+test("覆盖率：无资源时全部未匹配", () => {
+  const env = makeEnv();
+  try {
+    const c = buildCoverage(env.db);
+    assert.equal(c.stats.resources, 0);
+    assert.equal(c.stats.catalogOwned, 0);
+    assert.equal(c.catalog.length, 73);
+    assert.equal(c.classics.length, 66);
+  } finally {
+    env.close();
+  }
+});
+
+test("覆盖率：路径里出现书单名即算拥有，括号说明可忽略", () => {
+  const env = makeEnv();
+  const media = path.join(env.root, "media");
+  try {
+    put(media, "分级读物/培生预备级/01.pdf");
+    put(media, "动画/小猪佩奇/第 1 集.mp4");
+    const root = addRoot(env.db, { name: "素材", path: media });
+    scanRoot(env.db, root.id);
+
+    const c = buildCoverage(env.db);
+    assert.equal(c.stats.resources, 2);
+    const pearson = c.catalog.find((x) => x.id === "pearson-pre")!;
+    assert.equal(pearson.matched, true, "「培生预备级」应命中书单");
+    const peppa = c.catalog.find((x) => x.name.includes("小猪佩奇"));
+    if (peppa) assert.equal(peppa.matched, true, "「小猪佩奇（前 4 季）」应命中路径里的「小猪佩奇」");
+  } finally {
+    env.close();
+  }
+});
+
+test("覆盖率：按级别汇总文件数", () => {
+  const env = makeEnv();
+  const media = path.join(env.root, "media");
+  try {
+    put(media, "raz/B/a.pdf");
+    put(media, "raz/B/b.pdf");
+    put(media, "raz/C/c.pdf");
+    const root = addRoot(env.db, { name: "素材", path: media });
+    scanRoot(env.db, root.id);
+
+    const c = buildCoverage(env.db);
+    const b = c.byLevel.find((x) => x.level === "RAZ B")!;
+    assert.equal(b.files, 2);
+    assert.equal(c.byLevel[0].files, 2, "数量最多的级别排第一");
   } finally {
     env.close();
   }

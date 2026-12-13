@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api.ts";
-import type { CatalogRow } from "../api.ts";
+import type { CatalogRow, CoveragePayload } from "../api.ts";
 
 export default function CatalogView() {
   const [rows, setRows] = useState<CatalogRow[]>([]);
@@ -9,6 +9,7 @@ export default function CatalogView() {
   const [lv, setLv] = useState("all");
   const [q, setQ] = useState("");
   const [onlyUnbought, setOnlyUnbought] = useState(false);
+  const [cov, setCov] = useState<CoveragePayload | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [urlDraft, setUrlDraft] = useState("");
 
@@ -18,6 +19,7 @@ export default function CatalogView() {
       setRows(d.rows);
       setGroups(d.groups);
       setError(null);
+      api.coverage().then(setCov).catch(() => undefined);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -69,6 +71,11 @@ export default function CatalogView() {
         <span className="pill">
           已买 <b>{totalBought}</b> / {rows.length} 套
         </span>
+        {cov && (
+          <span className="pill" title="根据资料库扫描结果自动匹配">
+            文件已有 <b>{cov.stats.catalogOwned}</b> 套
+          </span>
+        )}
       </div>
 
       {error && <div className="banner error">{error}</div>}
@@ -111,6 +118,11 @@ export default function CatalogView() {
                 <span className="tag lv">{r.lv}</span>
                 <span className="tag">{r.type}</span>
                 {r.boughtAt && <span className="tag" style={{ background: "#eafaf0", color: "#14743f" }}>已买</span>}
+                {cov?.catalog.find((c) => c.id === r.id)?.matched && (
+                  <span className="tag" style={{ background: "#e0f2fe", color: "#0369a1" }} title="资料库里找到了对应文件">
+                    文件已有
+                  </span>
+                )}
               </div>
               <div className="saved-hint" style={{ marginTop: 3 }}>
                 {r.en}
