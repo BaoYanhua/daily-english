@@ -1,0 +1,16 @@
+services:
+  app:
+    build: .
+    image: english-hub:latest
+    container_name: english-hub
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      APP_PASSWORD: "${APP_PASSWORD:-}"
+    volumes:
+      # 运行时数据：SQLite + 录音 + 封面。备份这个目录就是全量备份
+      - ./data:/app/data
+      # 素材目录：只读挂载，应用永远改不了原文件
+      # 极空间上用 NAS 共享文件夹路径替换 ${MEDIA_DIR}
+      - "${MEDIA_DIR:-./media}:/media:ro"

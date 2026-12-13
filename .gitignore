@@ -1,0 +1,14 @@
+# 依赖与构建产物
+node_modules/
+dist/
+
+# 运行时数据（SQLite / 录音 / 封面）—— 绝不入库
+data/
+
+# 素材目录（体积大，且是你自己的网盘同步区）
+media/
+
+# 杂项
+*.log
+.DS_Store
+Thumbs.db
