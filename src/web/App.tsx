@@ -3,13 +3,47 @@ import { api, getPassword, setPassword } from "./api.ts";
 import type { TodayPayload } from "./api.ts";
 import HomeView from "./views/HomeView.tsx";
 import ShelfView from "./views/ShelfView.tsx";
+import VaultView from "./views/VaultView.tsx";
 import GrowthView from "./views/GrowthView.tsx";
 import ItemView from "./views/ItemView.tsx";
 
-type View = { t: "home" } | { t: "shelf" } | { t: "growth" } | { t: "item"; itemId: string };
+type Tab = "today" | "shelf" | "vault" | "growth";
+type View = { t: "tab"; tab: Tab } | { t: "item"; itemId: string };
+
+const TABS: Array<{ id: Tab; label: string }> = [
+  { id: "today", label: "今日任务" },
+  { id: "shelf", label: "我的书架" },
+  { id: "vault", label: "资料库" },
+  { id: "growth", label: "记录统计" },
+];
+
+/** 极简 hash 路由：刷新不会回首页，也能直接分享某个页面 */
+function parseHash(): View {
+  const h = location.hash.replace(/^#\/?/, "");
+  if (h.startsWith("item/")) return { t: "item", itemId: decodeURIComponent(h.slice(5)) };
+  const tab = TABS.find((t) => t.id === h);
+  return { t: "tab", tab: tab ? tab.id : "today" };
+}
+
+function hashOf(v: View): string {
+  return v.t === "item" ? "#/item/" + encodeURIComponent(v.itemId) : "#/" + v.tab;
+}
 
 export default function App() {
-  const [view, setView] = useState<View>({ t: "home" });
+  const [view, setViewState] = useState<View>(() => parseHash());
+
+  const setView = useCallback((v: View) => {
+    setViewState(v);
+    const h = hashOf(v);
+    if (location.hash !== h) location.hash = h;
+  }, []);
+
+  useEffect(() => {
+    const onHash = () => setViewState(parseHash());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
   const [today, setToday] = useState<TodayPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -22,8 +56,7 @@ export default function App() {
       setToday(d);
       setError(null);
     } catch (e) {
-      const msg = (e as Error).message;
-      setError(msg);
+      setError((e as Error).message);
     } finally {
       setLoading(false);
     }
@@ -33,7 +66,6 @@ export default function App() {
     void loadToday();
   }, [loadToday]);
 
-  // 标题里带上孩子名字，浏览器标签页一眼能认出来
   useEffect(() => {
     document.title = today ? "英语学习中心 · " + today.child.name : "英语学习中心 v2";
   }, [today]);
@@ -63,33 +95,53 @@ export default function App() {
     [loadToday]
   );
 
-  const backToHome = useCallback(() => {
-    setView({ t: "home" });
+  const goTab = useCallback(
+    (tab: Tab) => {
+      setView({ t: "tab", tab });
+      if (tab === "today") void loadToday();
+    },
+    [loadToday]
+  );
+
+  const backToToday = useCallback(() => {
+    setView({ t: "tab", tab: "today" });
     void loadToday();
   }, [loadToday]);
 
+  const activeTab = view.t === "tab" ? view.tab : "today";
+
   return (
     <div className="app">
-      {view.t === "home" && (
+      <nav className="nav">
+        {TABS.map((t) => (
+          <button key={t.id} className={activeTab === t.id ? "on" : ""} onClick={() => goTab(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </nav>
+
+      {view.t === "tab" && view.tab === "today" && (
         <HomeView
           today={today}
           loading={loading}
           error={error}
           onOpenItem={(itemId) => setView({ t: "item", itemId })}
-          onBrowse={() => setView({ t: "shelf" })}
-          onGrowth={() => setView({ t: "growth" })}
+          onBrowse={() => goTab("shelf")}
+          onGrowth={() => goTab("growth")}
           onToggle={(taskId, done) => void toggle(taskId, done)}
           onRetry={() => void loadToday()}
         />
       )}
 
-      {view.t === "shelf" && (
-        <ShelfView onOpenItem={(itemId) => setView({ t: "item", itemId })} onBack={backToHome} />
+      {view.t === "tab" && view.tab === "shelf" && (
+        <ShelfView onOpenItem={(itemId) => setView({ t: "item", itemId })} onBack={backToToday} />
       )}
 
-      {view.t === "growth" && <GrowthView onBack={backToHome} />}
+      {view.t === "tab" && view.tab === "vault" && <VaultView onBack={backToToday} />}
 
-      {view.t === "item" && <ItemView itemId={view.itemId} onBack={backToHome} />}
+      {view.t === "tab" && view.tab === "growth" && <GrowthView onBack={backToToday} />}
+
+      {view.t === "item" && <ItemView itemId={view.itemId} onBack={backToToday} />}
 
       {error && /401|unauthorized/i.test(error) && (
         <div className="banner warn" style={{ marginTop: 20 }}>

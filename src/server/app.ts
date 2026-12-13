@@ -11,6 +11,16 @@ import { buildToday, setTaskDone, autoTick, dateKey } from "../shared/compute.ts
 import { SESSION_TO_TASK, isActiveTask } from "../shared/tasks.ts";
 import { buildShelf } from "./shelf.ts";
 import { buildWeek } from "./stats.ts";
+import {
+  listRoots,
+  addRoot,
+  removeRoot,
+  scanRoot,
+  scanAllRoots,
+  queryResources,
+  resourceStats,
+  resolveResourceFile,
+} from "./resources.ts";
 
 export interface AppOptions {
   db: DatabaseSync;
@@ -248,6 +258,71 @@ export function createApp(opts: AppOptions): http.Server {
         const child = ensureChild(db, url.searchParams.get("childId"));
         const days = Number(url.searchParams.get("days") ?? 7);
         return sendJson(res, 200, buildWeek(db, child.id, days));
+      }
+
+      /* ---------------- 资源管理（本地 / NAS） ---------------- */
+
+      if (p === "/api/roots" && method === "GET") {
+        return sendJson(res, 200, listRoots(db));
+      }
+
+      if (p === "/api/roots" && method === "POST") {
+        const body = await readJson(req);
+        try {
+          const row = addRoot(db, {
+            name: body.name ? String(body.name) : undefined,
+            path: String(body.path ?? ""),
+            kind: body.kind ? String(body.kind) : undefined,
+          });
+          return sendJson(res, 201, row);
+        } catch (e) {
+          const msg = (e as Error).message;
+          const status = msg === "PATH_NOT_FOUND" || msg === "NOT_A_DIRECTORY" ? 400 : 500;
+          return sendJson(res, status, { error: msg });
+        }
+      }
+
+      const mRoot = /^\/api\/roots\/([^/]+)$/.exec(p);
+      if (mRoot && method === "DELETE") {
+        const ok = removeRoot(db, decodeURIComponent(mRoot[1]));
+        return sendJson(res, ok ? 200 : 404, { ok });
+      }
+
+      const mRootScan = /^\/api\/roots\/([^/]+)\/scan$/.exec(p);
+      if (mRootScan && method === "POST") {
+        try {
+          return sendJson(res, 200, scanRoot(db, decodeURIComponent(mRootScan[1])));
+        } catch (e) {
+          return sendJson(res, 404, { error: (e as Error).message });
+        }
+      }
+
+      if (p === "/api/scan" && method === "POST") {
+        return sendJson(res, 200, { results: scanAllRoots(db) });
+      }
+
+      if (p === "/api/resources" && method === "GET") {
+        const data = queryResources(db, {
+          rootId: url.searchParams.get("rootId"),
+          cat: url.searchParams.get("cat"),
+          kind: url.searchParams.get("kind"),
+          level: url.searchParams.get("level"),
+          q: url.searchParams.get("q"),
+          limit: Number(url.searchParams.get("limit") ?? 100),
+          offset: Number(url.searchParams.get("offset") ?? 0),
+        });
+        return sendJson(res, 200, data);
+      }
+
+      if (p === "/api/resources/stats" && method === "GET") {
+        return sendJson(res, 200, resourceStats(db));
+      }
+
+      const mResFile = /^\/resources\/([^/]+)\/file$/.exec(p);
+      if (mResFile && (method === "GET" || method === "HEAD")) {
+        const file = resolveResourceFile(db, decodeURIComponent(mResFile[1]));
+        if (!file) return sendJson(res, 404, { error: "resource not found" });
+        return streamFile(req, res, file.absPath, mimeOf(file.absPath));
       }
 
       /* ---------------- 今日任务台 ---------------- */

@@ -112,6 +112,40 @@ export interface ShelfPayload {
   totals: { items: number; finished: number; mastered: number };
 }
 
+/* ---------------- 资源管理 ---------------- */
+
+export interface RootRow {
+  id: string;
+  name: string;
+  path: string;
+  kind: string;
+  enabled: number;
+  last_scan_at: string | null;
+  file_count: number;
+  created_at: string;
+}
+
+export interface ResourceRow {
+  id: string;
+  root_id: string;
+  rel_path: string;
+  name: string;
+  ext: string;
+  kind: string;
+  cat: string;
+  level: string | null;
+  size_bytes: number;
+  mtime: number | null;
+}
+
+export interface ResourceStats {
+  total: number;
+  byKind: Array<{ id: string; n: number; bytes: number }>;
+  byCat: Array<{ id: string; n: number; bytes: number }>;
+  byLevel: Array<{ id: string; n: number }>;
+  roots: Array<{ id: string; name: string; path: string; files: number; last_scan_at: string | null }>;
+}
+
 export interface DayStat {
   date: string;
   done: number;
@@ -166,6 +200,23 @@ export const api = {
   today: () => req<TodayPayload>("/api/today"),
   shelf: () => req<ShelfPayload>("/api/shelf"),
   week: (days = 7) => req<WeekStats>("/api/stats/week?days=" + days),
+
+  /* 资源管理 */
+  roots: () => req<RootRow[]>("/api/roots"),
+  addRoot: (body: { name?: string; path: string; kind?: string }) =>
+    postJson<RootRow>("/api/roots", body),
+  removeRoot: (id: string) => req<{ ok: boolean }>("/api/roots/" + encodeURIComponent(id), { method: "DELETE" }),
+  scanRoot: (id: string) => postJson<{ scanned: number; added: number; removed: number }>("/api/roots/" + encodeURIComponent(id) + "/scan", {}),
+  scanAll: () => postJson<{ results: Array<{ rootName: string; scanned: number; error?: string }> }>("/api/scan", {}),
+  resources: (query: Record<string, string | number | undefined>) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(query)) {
+      if (v !== undefined && v !== "" && v !== "all") qs.set(k, String(v));
+    }
+    const s = qs.toString();
+    return req<{ rows: ResourceRow[]; total: number }>("/api/resources" + (s ? "?" + s : ""));
+  },
+  resourceStats: () => req<ResourceStats>("/api/resources/stats"),
   completeTask: (body: { task: string; done?: boolean; itemId?: string }) =>
     postJson<{ ok: boolean; task: TodayTask | null; stats: TodayStats }>("/api/today/complete", body),
 
@@ -208,4 +259,21 @@ export function mediaUrl(assetId: string): string {
 
 export function recordingUrl(id: string): string {
   return "/recordings/" + encodeURIComponent(id);
+}
+
+/** 资源文件直链：浏览器可以直接播放/打开（后端按 Range 输出） */
+export function resourceFileUrl(id: string): string {
+  return "/resources/" + encodeURIComponent(id) + "/file";
+}
+
+export function fmtBytes(n: number): string {
+  if (!n) return "0 B";
+  const u = ["B", "KB", "MB", "GB", "TB"];
+  let v = n;
+  let i = 0;
+  while (v >= 1024 && i < u.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return v.toFixed(v < 10 && i > 0 ? 1 : 0) + " " + u[i];
 }

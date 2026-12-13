@@ -1,0 +1,272 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type { DatabaseSync } from "node:sqlite";
+import { openDb } from "../src/server/db.ts";
+import { classify, detectKind, detectCat, detectLevel } from "../src/shared/classify.ts";
+import { DATA } from "../src/shared/data.ts";
+import {
+  addRoot,
+  listRoots,
+  removeRoot,
+  scanRoot,
+  queryResources,
+  resourceStats,
+  resolveResourceFile,
+} from "../src/server/resources.ts";
+
+function makeEnv(): { root: string; db: DatabaseSync; close: () => void } {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "els-res-"));
+  const db = openDb(path.join(root, "data"));
+  return {
+    root,
+    db,
+    close() {
+      db.close();
+      for (let i = 0; i < 5; i++) {
+        try {
+          fs.rmSync(root, { recursive: true, force: true });
+          return;
+        } catch {
+          /* Windows 句柄延迟 */
+        }
+      }
+    },
+  };
+}
+
+function put(base: string, rel: string, bytes = 64): void {
+  const p = path.join(base, rel);
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, Buffer.alloc(bytes, 7));
+}
+
+/* ---------------- 内容库 ---------------- */
+
+test("内容库：v1 的数据集完整迁移", () => {
+  assert.equal(DATA.raz.length, 29, "RAZ 29 级");
+  assert.equal(DATA.phonics.length, 7, "拼读 7 阶段");
+  assert.equal(DATA.videos.length, 22);
+  assert.equal(DATA.audios.length, 21);
+  assert.equal(DATA.classics.length, 66);
+  assert.equal(DATA.parallel.length, 73, "73 套平行书单");
+  assert.equal(DATA.sites.length, 13);
+  assert.equal(DATA.tips.length, 10);
+  assert.deepEqual(
+    DATA.taskTemplates.map((t) => t.id),
+    ["listen", "read", "phonics", "speak", "video", "sight"]
+  );
+});
+
+/* ---------------- 分类规则 ---------------- */
+
+test("分类：扩展名 → 类型", () => {
+  assert.equal(detectKind("mp4", "a"), "video");
+  assert.equal(detectKind("mp3", "a"), "audio");
+  assert.equal(detectKind("pdf", "a"), "ebook");
+  assert.equal(detectKind("zip", "a"), "zip");
+  assert.equal(detectKind("dab", "a"), "point");
+  assert.equal(detectKind("", "小猪佩奇音频"), "audio", "无扩展名时按关键词猜");
+});
+
+test("分类：路径 → 分类", () => {
+  assert.equal(detectCat("raz/B/xxx"), "raz");
+  assert.equal(detectCat("牛津树/L3/xxx"), "ort");
+  assert.equal(detectCat("动画/PeppaPig/S01E01.mp4"), "peppa");
+  assert.equal(detectCat("音频/儿歌/abc.mp3"), "songs");
+  assert.equal(detectCat("随便什么"), "other");
+});
+
+test("分类：路径 → 级别", () => {
+  assert.equal(detectLevel("raz/B/RAZ-B-01.pdf"), "RAZ B");
+  assert.equal(detectLevel("raz/Z2/x.pdf"), "RAZ Z2");
+  assert.equal(detectLevel("牛津树/3/Push.pdf"), "ORT 3");
+  assert.equal(detectLevel("ORT-5-x.pdf"), "ORT 5");
+  assert.equal(detectLevel("海尼曼/G2/x.pdf"), "海尼曼 G2");
+  assert.equal(detectLevel("无关文件.pdf"), "");
+});
+
+test("分类：一次算出三个维度", () => {
+  const r = classify("英语/音频/牛津树/ORT-3_Push.mp3");
+  assert.equal(r.kind, "audio");
+  assert.equal(r.cat, "ort");
+  assert.equal(r.level, "ORT 3");
+});
+
+/* ---------------- 资源根 ---------------- */
+
+test("资源根：添加、列出、删除", () => {
+  const env = makeEnv();
+  const media = path.join(env.root, "media");
+  fs.mkdirSync(media, { recursive: true });
+
+  try {
+    const added = addRoot(env.db, { name: "我的素材", path: media, kind: "local" });
+    assert.equal(added.name, "我的素材");
+    assert.equal(added.kind, "local");
+
+    const all = listRoots(env.db);
+    assert.equal(all.length, 1);
+
+    assert.equal(removeRoot(env.db, added.id), true);
+    assert.equal(listRoots(env.db).length, 0);
+  } finally {
+    env.close();
+  }
+});
+
+test("资源根：路径不存在时拒绝", () => {
+  const env = makeEnv();
+  try {
+    assert.throws(() => addRoot(env.db, { path: path.join(env.root, "not-exist") }), /PATH_NOT_FOUND/);
+  } finally {
+    env.close();
+  }
+});
+
+/* ---------------- 扫描 ---------------- */
+
+test("扫描：索引文件并自动分类分级", () => {
+  const env = makeEnv();
+  const media = path.join(env.root, "media");
+  try {
+    put(media, "raz/B/RAZ-B-01_My-Cat.pdf", 1024);
+    put(media, "raz/B/RAZ-B-02_The-Dog.pdf", 2048);
+    put(media, "音频/RAZ-B-01_My-Cat.mp3", 512);
+    put(media, "动画/PeppaPig/S01E01_Puddles.mp4", 4096);
+    put(media, "牛津树/L3/ORT-L3-05_Push.pdf", 256);
+    // 应被跳过
+    put(media, "node_modules/junk.pdf");
+    put(media, "Thumbs.db");
+    put(media, "desktop.ini");
+
+    const root = addRoot(env.db, { name: "素材", path: media });
+    const result = scanRoot(env.db, root.id);
+
+    assert.equal(result.scanned, 5, "只索引 5 个真实素材");
+    assert.equal(result.added, 5);
+
+    const { rows, total } = queryResources(env.db, { limit: 100 });
+    assert.equal(total, 5);
+    const catSet = new Set(rows.map((r) => r.cat));
+    assert.ok(catSet.has("raz"));
+    assert.ok(catSet.has("peppa"));
+    assert.ok(catSet.has("ort"));
+
+    const mp3 = rows.find((r) => r.ext === "mp3")!;
+    assert.equal(mp3.kind, "audio");
+    assert.equal(mp3.level, "RAZ B");
+    assert.equal(mp3.size_bytes, 512);
+  } finally {
+    env.close();
+  }
+});
+
+test("扫描：重复扫描不产生重复数据", () => {
+  const env = makeEnv();
+  const media = path.join(env.root, "media");
+  try {
+    put(media, "raz/B/a.pdf");
+    put(media, "raz/B/b.pdf");
+    const root = addRoot(env.db, { name: "素材", path: media });
+
+    scanRoot(env.db, root.id);
+    scanRoot(env.db, root.id);
+    scanRoot(env.db, root.id);
+
+    assert.equal(resourceStats(env.db).total, 2, "扫描三次仍只有 2 条");
+  } finally {
+    env.close();
+  }
+});
+
+test("扫描：文件被删除后索引同步移除", () => {
+  const env = makeEnv();
+  const media = path.join(env.root, "media");
+  try {
+    put(media, "raz/B/a.pdf");
+    put(media, "raz/B/b.pdf");
+    const root = addRoot(env.db, { name: "素材", path: media });
+    scanRoot(env.db, root.id);
+    assert.equal(resourceStats(env.db).total, 2);
+
+    fs.rmSync(path.join(media, "raz/B/b.pdf"));
+    const again = scanRoot(env.db, root.id);
+    assert.equal(again.scanned, 1);
+    assert.equal(resourceStats(env.db).total, 1);
+
+    const rootRow = listRoots(env.db)[0];
+    assert.equal(rootRow.file_count, 1);
+    assert.ok(rootRow.last_scan_at);
+  } finally {
+    env.close();
+  }
+});
+
+/* ---------------- 查询 ---------------- */
+
+test("查询：按分类 / 类型 / 级别 / 关键词筛选", () => {
+  const env = makeEnv();
+  const media = path.join(env.root, "media");
+  try {
+    put(media, "raz/B/RAZ-B-01_Cat.pdf");
+    put(media, "raz/C/RAZ-C-01_Bear.pdf");
+    put(media, "动画/PeppaPig/S01E01.mp4");
+    put(media, "音频/儿歌/abc.mp3");
+    const root = addRoot(env.db, { name: "素材", path: media });
+    scanRoot(env.db, root.id);
+
+    assert.equal(queryResources(env.db, { kind: "video" }).total, 1);
+    assert.equal(queryResources(env.db, { kind: "audio" }).total, 1);
+    assert.equal(queryResources(env.db, { cat: "raz" }).total, 2);
+    assert.equal(queryResources(env.db, { level: "RAZ B" }).total, 1);
+    assert.equal(queryResources(env.db, { q: "Bear" }).total, 1);
+    assert.equal(queryResources(env.db, { rootId: root.id }).total, 4);
+    assert.equal(queryResources(env.db, { rootId: "nope" }).total, 0);
+  } finally {
+    env.close();
+  }
+});
+
+test("统计：按类型/分类/级别聚合", () => {
+  const env = makeEnv();
+  const media = path.join(env.root, "media");
+  try {
+    put(media, "raz/B/a.pdf", 100);
+    put(media, "raz/B/b.pdf", 100);
+    put(media, "raz/B/c.mp3", 50);
+    const root = addRoot(env.db, { name: "素材", path: media });
+    scanRoot(env.db, root.id);
+
+    const s = resourceStats(env.db);
+    assert.equal(s.total, 3);
+    const ebook = s.byKind.find((k) => k.id === "ebook")!;
+    assert.equal(ebook.n, 2);
+    assert.equal(ebook.bytes, 200);
+    assert.equal(s.roots.length, 1);
+    assert.equal(s.roots[0].files, 3);
+    assert.ok(s.byLevel.find((l) => l.id === "RAZ B"));
+  } finally {
+    env.close();
+  }
+});
+
+test("文件定位：能取到磁盘绝对路径", () => {
+  const env = makeEnv();
+  const media = path.join(env.root, "media");
+  try {
+    put(media, "raz/B/a.pdf", 10);
+    const root = addRoot(env.db, { name: "素材", path: media });
+    scanRoot(env.db, root.id);
+
+    const { rows } = queryResources(env.db, {});
+    const file = resolveResourceFile(env.db, rows[0].id);
+    assert.ok(file, "应能定位到文件");
+    assert.ok(fs.existsSync(file!.absPath));
+    assert.ok(file!.absPath.startsWith(media));
+  } finally {
+    env.close();
+  }
+});
