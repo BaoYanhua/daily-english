@@ -70,3 +70,18 @@ test("流式类型判断", () => {
   assert.equal(isStreamableMime("image/png"), false);
   assert.equal(isStreamableMime("text/html"), false);
 });
+
+test("网页资源 MIME：模块脚本必须是可执行的 JS 类型", () => {
+  // 回归测试：曾因 js/css/html 都返回 application/octet-stream，
+  // 浏览器严格校验 MIME 拒绝执行模块脚本，导致整页白屏。
+  assert.equal(mimeOf("index.html"), "text/html; charset=utf-8");
+  assert.equal(mimeOf("index-abc123.js"), "text/javascript; charset=utf-8");
+  assert.equal(mimeOf("main.mjs"), "text/javascript; charset=utf-8");
+  assert.equal(mimeOf("index-abc123.css"), "text/css; charset=utf-8");
+  assert.equal(mimeOf("manifest.json"), "application/json; charset=utf-8");
+  assert.equal(mimeOf("logo.svg"), "image/svg+xml");
+
+  const m = mimeOf("index-abc123.js");
+  assert.ok(m.startsWith("text/javascript"), "JS 不能退化成 octet-stream");
+  assert.notEqual(m, "application/octet-stream");
+});

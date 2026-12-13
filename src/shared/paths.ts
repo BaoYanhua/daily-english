@@ -28,11 +28,41 @@ export function joinInsideRoot(root: string, rel: string): string {
   return abs;
 }
 
-/** 由扩展名推断 MIME，覆盖本项目允许的格式 */
+/**
+ * 由扩展名推断 MIME。
+ *
+ * 注意：网页资源（html/js/css）必须映射正确，否则浏览器会拒绝执行 ——
+ * 模块脚本对 MIME 是严格校验的，返回 application/octet-stream 会直接白屏。
+ */
 export function mimeOf(extOrName: string): string {
   const s = extOrName.toLowerCase();
   const ext = s.includes(".") ? s.slice(s.lastIndexOf(".") + 1) : s;
   switch (ext) {
+    /* --- 网页资源 --- */
+    case "html":
+    case "htm":
+      return "text/html; charset=utf-8";
+    case "js":
+    case "mjs":
+      return "text/javascript; charset=utf-8";
+    case "css":
+      return "text/css; charset=utf-8";
+    case "json":
+      return "application/json; charset=utf-8";
+    case "map":
+      return "application/json; charset=utf-8";
+    case "txt":
+      return "text/plain; charset=utf-8";
+    case "svg":
+      return "image/svg+xml";
+    case "ico":
+      return "image/x-icon";
+    case "woff2":
+      return "font/woff2";
+    case "woff":
+      return "font/woff";
+
+    /* --- 媒体 --- */
     case "mp4":
     case "m4v":
       return "video/mp4";
@@ -55,6 +85,7 @@ export function mimeOf(extOrName: string): string {
       return "image/png";
     case "webp":
       return "image/webp";
+
     default:
       return "application/octet-stream";
   }

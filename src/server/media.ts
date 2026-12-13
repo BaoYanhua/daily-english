@@ -45,6 +45,15 @@ export function resolveAssetPath(mediaRoot: string, relPath: string): string | n
   return real;
 }
 
+function cacheControlFor(absPath: string): string {
+  const lower = absPath.toLowerCase();
+  // 入口 HTML 必须每次回源，否则改了代码用户还看旧页面
+  if (lower.endsWith(".html") || lower.endsWith(".htm")) return "no-cache";
+  // 带哈希的构建产物可以永久缓存
+  if (lower.includes(path.sep + "assets" + path.sep)) return "public, max-age=31536000, immutable";
+  return "private, max-age=3600";
+}
+
 /**
  * 按 Range 输出文件。支持 200 / 206 / 416 与 HEAD。
  * 视频拖动进度、音频续播、PDF 分段加载都依赖这里。
@@ -61,7 +70,7 @@ export function streamFile(
   const base: Record<string, string> = {
     "Content-Type": mime,
     "Accept-Ranges": "bytes",
-    "Cache-Control": "private, max-age=3600",
+    "Cache-Control": cacheControlFor(absPath),
   };
 
   const range = parseRange(req.headers.range, size);
