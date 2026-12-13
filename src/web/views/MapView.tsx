@@ -46,6 +46,7 @@ const TABS = [
   { id: "ebook", label: "电子资源" },
   { id: "sites", label: "免费站点" },
   { id: "sight", label: "高频词" },
+  { id: "route", label: "听力路线" },
   { id: "tips", label: "家长锦囊" },
 ] as const;
 
@@ -187,6 +188,46 @@ export default function MapView({ initialTab }: { initialTab?: string }) {
               </div>
             </div>
           ))}
+        </section>
+      )}
+
+      {tab === "route" && (
+        <section className="vault-block">
+          <h2 className="sec-title">听力进阶路线</h2>
+          <p className="saved-hint" style={{ marginTop: -4 }}>
+            {DATA.route.source} · 原则：{DATA.route.principle}
+          </p>
+          <div className="card-grid">
+            {DATA.route.stages.map((s) => (
+              <article className="info-card" key={s.id}>
+                <header>
+                  <b>
+                    阶段 {s.id}：{s.stage}
+                  </b>
+                  <span className="tag lv">{s.raz}</span>
+                </header>
+                <div className="saved-hint">词汇量 {s.words}</div>
+                {s.items.map((it) => (
+                  <div key={it.t} style={{ marginTop: 4 }}>
+                    <div style={{ fontSize: 13, fontWeight: 600 }}>{it.t}</div>
+                    <ul style={{ margin: "2px 0 0", paddingLeft: 18, fontSize: 12.5, lineHeight: 1.7 }}>
+                      {it.v.map((v) => (
+                        <li key={v}>{v}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+                <div style={{ marginTop: 6 }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)" }}>方法</div>
+                  <ul style={{ margin: "2px 0 0", paddingLeft: 18, fontSize: 12.5, lineHeight: 1.7 }}>
+                    {s.method.map((m) => (
+                      <li key={m}>{m}</li>
+                    ))}
+                  </ul>
+                </div>
+              </article>
+            ))}
+          </div>
         </section>
       )}
 
