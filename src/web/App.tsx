@@ -229,8 +229,9 @@ export default function App() {
 
         {view.t === "tab" && view.tab === "vault" && (
           <VaultView
-            seriesId={view.sub}
+            sub={view.sub}
             onOpenSeries={(id) => setView({ t: "tab", tab: "vault", sub: id })}
+            onOpenCollection={(id) => setView({ t: "tab", tab: "vault", sub: "col:" + id })}
             onBack={() => setView({ t: "tab", tab: "vault" })}
           />
         )}

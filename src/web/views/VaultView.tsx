@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, mediaUrl } from "../api.ts";
-import type { LibraryPayload, LibraryRoot, LibrarySeries, MaterialBook, MaterialsPayload } from "../api.ts";
+import { api } from "../api.ts";
+import type {
+  CollectionsPayload,
+  LibraryCollection,
+  LibraryPayload,
+  LibrarySeries,
+  MaterialBook,
+  MaterialsPayload,
+  ResourceRow,
+} from "../api.ts";
+
+/* ---------------- 常量 ---------------- */
 
 const KIND_LABEL: Record<string, string> = {
   book: "绘本",
@@ -14,6 +24,13 @@ const KIND_ICON: Record<string, string> = {
   practice: "✏️",
   guide: "🧑‍🏫",
   assessment: "🎯",
+};
+
+const KIND_HINT: Record<string, string> = {
+  book: "绘本正文，点开就能读",
+  practice: "练习页 + 练习册",
+  guide: "Lesson Plan 教案",
+  assessment: "测评短文 + 跑读记录",
 };
 
 const CAT_LABEL: Record<string, string> = {
@@ -31,7 +48,7 @@ const CAT_LABEL: Record<string, string> = {
   natgeo: "国家地理",
 };
 
-const KIND_LABEL_FILE: Record<string, string> = {
+const FILE_KIND_LABEL: Record<string, string> = {
   video: "视频",
   audio: "音频",
   ebook: "电子书",
@@ -41,12 +58,26 @@ const KIND_LABEL_FILE: Record<string, string> = {
   other: "其他",
 };
 
+const FILE_KIND_ICON: Record<string, string> = {
+  video: "🎬",
+  audio: "🎧",
+  ebook: "📕",
+  zip: "🗜️",
+  img: "🖼️",
+  doc: "📄",
+  other: "📦",
+};
+
 function catLabel(id: string): string {
   return CAT_LABEL[id] ?? id;
 }
 
 function kindLabel(id: string): string {
-  return KIND_LABEL_FILE[id] ?? id;
+  return FILE_KIND_LABEL[id] ?? id;
+}
+
+function kindIcon(id: string): string {
+  return FILE_KIND_ICON[id] ?? "📄";
 }
 
 function formatBytes(n: number): string {
@@ -56,129 +87,164 @@ function formatBytes(n: number): string {
   return Math.max(1, Math.round(n / 1024)) + "KB";
 }
 
-const KIND_HINT: Record<string, string> = {
-  book: "绘本正文，点开就能读",
-  practice: "练习页 + 练习册",
-  guide: "Lesson Plan 教案",
-  assessment: "测评短文 + 跑读记录",
-};
+/** 资源文件的地址 */
+export function resourceUrl(id: string): string {
+  return "/resources/" + encodeURIComponent(id) + "/file";
+}
 
-/** 系列总览：所有资源来源的卡片 */
-function SeriesOverview({
-  lib,
-  onOpen,
+/* ---------------- 体系详情：级别 + 类型 + 文件列表 ---------------- */
+
+function CollectionDetail({
+  collection,
+  onBack,
 }: {
-  lib: LibraryPayload;
-  onOpen: (id: string) => void;
+  collection: LibraryCollection;
+  onBack: () => void;
 }) {
+  const [level, setLevel] = useState("all");
+  const [kind, setKind] = useState("all");
+  const [q, setQ] = useState("");
+  const [rows, setRows] = useState<ResourceRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const PAGE = 200;
+
+  const kinds = useMemo(
+    () => collection.kinds.filter((k) => k.id !== "other" || collection.kinds.length === 1),
+    [collection]
+  );
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setError(null);
+    api
+      .resources({
+        collection: collection.id,
+        clevel: level === "all" ? undefined : level,
+        kind: kind === "all" ? undefined : kind,
+        q: q.trim() || undefined,
+        limit: PAGE,
+        offset: 0,
+      })
+      .then((r) => {
+        if (!alive) return;
+        setRows(r.rows);
+        setTotal(r.total);
+      })
+      .catch((e: Error) => alive && setError(e.message))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [collection.id, level, kind, q]);
+
+  async function loadMore() {
+    try {
+      const r = await api.resources({
+        collection: collection.id,
+        clevel: level === "all" ? undefined : level,
+        kind: kind === "all" ? undefined : kind,
+        q: q.trim() || undefined,
+        limit: PAGE,
+        offset: rows.length,
+      });
+      setRows((prev) => [...prev, ...r.rows]);
+      setTotal(r.total);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
   return (
     <>
       <div className="topbar">
-        <h1>资料库</h1>
+        <button className="btn ghost" onClick={onBack}>
+          ← 全部体系
+        </button>
+        <h1>{collection.name}</h1>
         <span className="spacer" />
+        <span className="pill">{collection.category}</span>
         <span className="pill">
-          <b>{lib.totals.series}</b> 个系列
+          <b>{collection.files}</b> 文件
         </span>
-        <span className="pill">
-          <b>{lib.totals.items}</b> 本
-        </span>
+        <span className="pill">{formatBytes(collection.bytes)}</span>
       </div>
 
-      <p className="saved-hint" style={{ marginTop: -4 }}>
-        按系列组织。以后加入牛津树、动画、音频等资源，都会各自成为一张卡片。
-      </p>
+      {collection.levels.length > 1 && (
+        <div className="tag-row" style={{ marginBottom: 10 }}>
+          <button className={"chip" + (level === "all" ? " on" : "")} onClick={() => setLevel("all")}>
+            全部级别
+          </button>
+          {collection.levels.map((l) => (
+            <button
+              key={l.level}
+              className={"chip" + (level === l.level ? " on" : "")}
+              onClick={() => setLevel(l.level)}
+            >
+              {l.level} <span className="chip-sub">{l.files}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
-      <div className="series-grid">
-        {lib.series.map((s) => (
-          <button key={s.id ?? "none"} className="series-card" onClick={() => s.id && onOpen(s.id)}>
-            <div className="series-head">
-              <b>{s.name}</b>
-              <span className="tag">{s.kind}</span>
-            </div>
-            <div className="series-nums">
-              <span>
-                <b>{s.items}</b> 本
-              </span>
-              <span>
-                <b>{s.files}</b> 文件
-              </span>
-            </div>
-            <div className="series-levels">
-              {s.levels.map((l) => (
-                <span key={l.level} className="tag lv">
-                  {l.level}
-                </span>
-              ))}
-            </div>
-            <div className="series-kinds">
-              {s.kinds.map((k) =>
-                s.byRole && Object.keys(s.byRole).length > 0 ? (
-                  <span key={k} className="series-kind">
-                    {KIND_ICON[k]} {KIND_LABEL[k]}
-                    {" "}
-                    {k === "book"
-                      ? (s.byRole.book ?? 0) + (s.byRole.book_ds ?? 0) + (s.byRole.book_alt ?? 0)
-                      : k === "practice"
-                      ? (s.byRole.worksheet ?? 0) + (s.byRole.workbook ?? 0)
-                      : k === "guide"
-                      ? s.byRole.plan ?? 0
-                      : (s.byRole.passage ?? 0) + (s.byRole.record ?? 0)}
-                  </span>
-                ) : null
-              )}
-            </div>
+      <div className="tag-row" style={{ marginBottom: 10 }}>
+        <button className={"chip" + (kind === "all" ? " on" : "")} onClick={() => setKind("all")}>
+          全部类型
+        </button>
+        {kinds.map((k) => (
+          <button key={k.id} className={"chip" + (kind === k.id ? " on" : "")} onClick={() => setKind(k.id)}>
+            {kindIcon(k.id)} {kindLabel(k.id)} <span className="chip-sub">{k.n}</span>
           </button>
         ))}
       </div>
 
-      {lib.roots.length > 0 && (
-        <section className="vault-block" style={{ marginTop: 18 }}>
-          <h2 className="sec-title">资源目录</h2>
-          <p className="saved-hint" style={{ marginTop: -4 }}>
-            已扫描的素材位置。极空间的资源可以直接在线播放，不用下载。
-          </p>
-          <div className="series-grid">
-            {lib.roots.map((r) => (
-              <div key={r.id} className="series-card" style={{ cursor: "default" }}>
-                <div className="series-head">
-                  <b>{r.name}</b>
-                  <span className="tag">{r.kind === "webdav" ? "极空间" : r.kind === "local" ? "本地" : r.kind}</span>
-                </div>
-                <div className="series-nums">
-                  <span>
-                    <b>{r.files}</b> 文件
-                  </span>
-                  <span>
-                    <b>{formatBytes(r.bytes)}</b>
-                  </span>
-                </div>
-                <div className="series-levels">
-                  {r.byCat.map((c) => (
-                    <span key={c.id} className="tag lv">
-                      {catLabel(c.id)} {c.n}
-                    </span>
-                  ))}
-                </div>
-                <div className="series-kinds">
-                  {r.byKind.slice(0, 5).map((k) => (
-                    <span key={k.id} className="series-kind">
-                      {kindLabel(k.id)} {k.n}
-                    </span>
-                  ))}
-                </div>
-                <div className="saved-hint" style={{ fontSize: 11, wordBreak: "break-all" }}>
-                  {r.path}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+      <input
+        className="search"
+        placeholder="搜文件名"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+      />
+
+      {error && <div className="banner error">{error}</div>}
+
+      <p className="saved-hint" style={{ marginTop: -4 }}>
+        共 {total} 个文件{rows.length < total ? "，已显示 " + rows.length + " 个" : ""}
+        {loading ? "（加载中…）" : ""}
+      </p>
+
+      <ul className="file-list">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <span className="file-icon">{kindIcon(r.kind)}</span>
+            <span className="file-name" title={r.rel_path}>
+              {r.rel_path}
+            </span>
+            {r.collection_level && <span className="tag lv">{r.collection_level}</span>}
+            <span className="file-size">{formatBytes(r.size_bytes)}</span>
+            <a className="btn ghost" href={resourceUrl(r.id)} target="_blank" rel="noreferrer">
+              打开
+            </a>
+          </li>
+        ))}
+      </ul>
+
+      {rows.length < total && (
+        <div className="row" style={{ justifyContent: "center", marginTop: 12 }}>
+          <button className="btn" onClick={() => void loadMore()} disabled={loading}>
+            再加载 {Math.min(PAGE, total - rows.length)} 个
+          </button>
+        </div>
       )}
+
+      {!loading && total === 0 && <div className="empty">这个筛选条件下没有文件</div>}
     </>
   );
 }
 
-/** 系列详情：级别 + 材料类型 + 条目列表 */
+/* ---------------- 系列详情（导入成书目的） ---------------- */
+
 function SeriesDetail({ series, onBack }: { series: LibrarySeries; onBack: () => void }) {
   const [level, setLevel] = useState<string>("all");
   const [kind, setKind] = useState<string>("book");
@@ -216,7 +282,7 @@ function SeriesDetail({ series, onBack }: { series: LibrarySeries; onBack: () =>
     <>
       <div className="topbar">
         <button className="btn ghost" onClick={onBack}>
-          ← 全部系列
+          ← 全部
         </button>
         <h1>{series.name}</h1>
         <span className="spacer" />
@@ -258,12 +324,7 @@ function SeriesDetail({ series, onBack }: { series: LibrarySeries; onBack: () =>
         {KIND_HINT[kind]}
       </p>
 
-      <input
-        className="search"
-        placeholder="搜书名"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-      />
+      <input className="search" placeholder="搜书名" value={q} onChange={(e) => setQ(e.target.value)} />
 
       {data && shown.length === 0 && <div className="empty">这一类下没有内容</div>}
 
@@ -280,7 +341,6 @@ function SeriesDetail({ series, onBack }: { series: LibrarySeries; onBack: () =>
                   {isOpen ? "收起" : "查看"}
                 </button>
               </div>
-
               {isOpen && (
                 <div style={{ paddingLeft: 4, paddingBottom: 8 }}>
                   {b.files.map((f) => (
@@ -290,7 +350,7 @@ function SeriesDetail({ series, onBack }: { series: LibrarySeries; onBack: () =>
                         {f.file}
                       </span>
                       {f.playable ? (
-                        <a className="btn ghost" href={mediaUrl(f.assetId)} target="_blank" rel="noreferrer">
+                        <a className="btn ghost" href={"/media/" + encodeURIComponent(f.assetId)} target="_blank" rel="noreferrer">
                           打开
                         </a>
                       ) : (
@@ -308,23 +368,30 @@ function SeriesDetail({ series, onBack }: { series: LibrarySeries; onBack: () =>
   );
 }
 
+/* ---------------- 总览 ---------------- */
+
 export default function VaultView({
-  seriesId,
+  sub,
   onOpenSeries,
+  onOpenCollection,
   onBack,
 }: {
-  seriesId?: string;
+  /** hash 里的第二段：col:<体系id> 或 <系列id> */
+  sub?: string;
   onOpenSeries: (id: string) => void;
+  onOpenCollection: (id: string) => void;
   onBack: () => void;
 }) {
   const [lib, setLib] = useState<LibraryPayload | null>(null);
+  const [cols, setCols] = useState<CollectionsPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const colId = sub && sub.startsWith("col:") ? sub.slice(4) : null;
+  const seriesId = colId ? undefined : sub;
+
   useEffect(() => {
-    api
-      .library()
-      .then(setLib)
-      .catch((e: Error) => setError(e.message));
+    api.library().then(setLib).catch((e: Error) => setError(e.message));
+    api.collections().then(setCols).catch((e: Error) => setError(e.message));
   }, []);
 
   if (error) {
@@ -338,13 +405,115 @@ export default function VaultView({
     );
   }
 
-  if (!lib) return <div className="empty">加载中…</div>;
+  if (!lib || !cols) return <div className="empty">加载中…</div>;
 
+  // 体系详情
+  if (colId) {
+    const c = cols.collections.find((x) => x.id === colId);
+    if (!c) return <div className="empty">没有这个体系</div>;
+    return <CollectionDetail collection={c} onBack={onBack} />;
+  }
+
+  // 系列详情
   if (seriesId) {
     const s = lib.series.find((x) => x.id === seriesId);
     if (!s) return <div className="empty">没有这个系列</div>;
     return <SeriesDetail series={s} onBack={onBack} />;
   }
 
-  return <SeriesOverview lib={lib} onOpen={onOpenSeries} />;
+  // 总览
+  return (
+    <>
+      <div className="topbar">
+        <h1>资料库</h1>
+        <span className="spacer" />
+        <span className="pill">
+          <b>{cols.totals.collections}</b> 个体系
+        </span>
+        <span className="pill">
+          <b>{cols.totals.files}</b> 个文件
+        </span>
+        <span className="pill">{formatBytes(cols.totals.bytes)}</span>
+      </div>
+
+      {lib.series.length > 0 && (
+        <section className="vault-block">
+          <h2 className="sec-title">已整理的系列</h2>
+          <p className="saved-hint" style={{ marginTop: -4 }}>
+            导入成书目的资源，按「级别 → 材料类型」浏览。
+          </p>
+          <div className="series-grid">
+            {lib.series.map((s) => (
+              <button key={s.id ?? "none"} className="series-card" onClick={() => s.id && onOpenSeries(s.id)}>
+                <div className="series-head">
+                  <b>{s.name}</b>
+                  <span className="tag">{s.kind}</span>
+                </div>
+                <div className="series-nums">
+                  <span>
+                    <b>{s.items}</b> 本
+                  </span>
+                  <span>
+                    <b>{s.files}</b> 文件
+                  </span>
+                </div>
+                <div className="series-levels">
+                  {s.levels.map((l) => (
+                    <span key={l.level} className="tag lv">
+                      {l.level}
+                    </span>
+                  ))}
+                </div>
+                <div className="series-kinds">
+                  {s.kinds.map((k) => (
+                    <span key={k} className="series-kind">
+                      {KIND_ICON[k]} {KIND_LABEL[k]}
+                    </span>
+                  ))}
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="vault-block">
+        <h2 className="sec-title">资源体系</h2>
+        <p className="saved-hint" style={{ marginTop: -4 }}>
+          所有素材按来源分好类。点进去可以按级别和类型筛选，视频音频直接在浏览器打开。
+        </p>
+        <div className="series-grid">
+          {cols.collections.map((c) => (
+            <button key={c.id} className="series-card" onClick={() => onOpenCollection(c.id)}>
+              <div className="series-head">
+                <b>{c.name}</b>
+                <span className="tag">{c.category}</span>
+              </div>
+              <div className="series-nums">
+                <span>
+                  <b>{c.files}</b> 文件
+                </span>
+                <span>{formatBytes(c.bytes)}</span>
+              </div>
+              <div className="series-levels">
+                {c.levels.slice(0, 8).map((l) => (
+                  <span key={l.level} className="tag lv">
+                    {l.level}
+                  </span>
+                ))}
+                {c.levels.length > 8 && <span className="tag">+{c.levels.length - 8}</span>}
+              </div>
+              <div className="series-kinds">
+                {c.kinds.slice(0, 5).map((k) => (
+                  <span key={k.id} className="series-kind">
+                    {kindIcon(k.id)} {kindLabel(k.id)} {k.n}
+                  </span>
+                ))}
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+    </>
+  );
 }

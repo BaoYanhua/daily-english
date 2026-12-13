@@ -14,7 +14,7 @@ import { buildWeek, buildCalendar } from "./stats.ts";
 import { importV1 } from "./importV1.ts";
 import { buildCoverage } from "./coverage.ts";
 import { buildMaterials } from "./materials.ts";
-import { buildLibrary } from "./library.ts";
+import { buildLibrary, buildCollections } from "./library.ts";
 import { WebDavClient } from "./webdav.ts";
 import type { NasConfig } from "./webdav.ts";
 import { PLACEMENT_ITEMS, scorePlacement, saveAssessment, latestAssessment, buildAbility, buildLevelPath } from "./placement.ts";
@@ -337,6 +337,8 @@ export function createApp(opts: AppOptions): http.Server {
           cat: url.searchParams.get("cat"),
           kind: url.searchParams.get("kind"),
           level: url.searchParams.get("level"),
+          collection: url.searchParams.get("collection"),
+          collectionLevel: url.searchParams.get("clevel"),
           q: url.searchParams.get("q"),
           limit: Number(url.searchParams.get("limit") ?? 100),
           offset: Number(url.searchParams.get("offset") ?? 0),
@@ -661,6 +663,10 @@ export function createApp(opts: AppOptions): http.Server {
       }
       if (p === "/api/library" && method === "GET") {
         return sendJson(res, 200, buildLibrary(db));
+      }
+
+      if (p === "/api/collections" && method === "GET") {
+        return sendJson(res, 200, buildCollections(db));
       }
 
       if (p === "/api/materials" && method === "GET") {

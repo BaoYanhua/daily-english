@@ -3,6 +3,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { classify } from "../shared/classify.ts";
+import { detectCollection } from "./collections.ts";
 import { joinInsideRoot } from "../shared/paths.ts";
 import { WebDavClient } from "./webdav.ts";
 import type { NasConfig } from "./webdav.ts";
@@ -247,8 +248,10 @@ export async function scanRoot(
   try {
     db.prepare("DELETE FROM resources WHERE root_id = ?").run(rootId);
     const ins = db.prepare(
-      `INSERT INTO resources (id, root_id, rel_path, name, ext, kind, cat, level, size_bytes, mtime)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO resources
+         (id, root_id, rel_path, name, ext, kind, cat, level, size_bytes, mtime,
+          collection, collection_name, collection_category, collection_level)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
     for (const f of files) {
       const base = f.rel.split("/").pop() ?? f.rel;
@@ -256,6 +259,7 @@ export async function scanRoot(
       const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
       const name = dot > 0 ? base.slice(0, dot) : base;
       const { kind, cat, level } = classify(f.rel);
+      const col = detectCollection(f.rel, root);
       ins.run(
         stableResourceId(rootId, f.rel),
         rootId,
@@ -266,7 +270,11 @@ export async function scanRoot(
         cat,
         level || null,
         f.size,
-        f.mtime
+        f.mtime,
+        col.id,
+        col.name,
+        col.category,
+        col.level || null
       );
     }
     db.prepare(
@@ -311,6 +319,8 @@ export interface ResourceQuery {
   cat?: string | null;
   kind?: string | null;
   level?: string | null;
+  collection?: string | null;
+  collectionLevel?: string | null;
   q?: string | null;
   limit?: number;
   offset?: number;
@@ -338,6 +348,14 @@ export function queryResources(
   if (query.level && query.level !== "all") {
     where.push("r.level = ?");
     params.push(query.level);
+  }
+  if (query.collection && query.collection !== "all") {
+    where.push("r.collection = ?");
+    params.push(query.collection);
+  }
+  if (query.collectionLevel && query.collectionLevel !== "all") {
+    where.push("r.collection_level = ?");
+    params.push(query.collectionLevel);
   }
   if (query.q) {
     where.push("(r.rel_path LIKE ? OR r.name LIKE ?)");

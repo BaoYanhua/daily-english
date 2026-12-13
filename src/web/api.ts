@@ -194,6 +194,40 @@ export interface LibrarySeries {
   kinds: string[];
 }
 
+
+/* ---------------- 资源体系 ---------------- */
+
+export interface LibraryCollection {
+  id: string;
+  name: string;
+  category: string;
+  files: number;
+  bytes: number;
+  levels: Array<{ level: string; files: number }>;
+  kinds: Array<{ id: string; n: number }>;
+}
+
+
+export interface ResourceRow {
+  id: string;
+  root_id: string;
+  rel_path: string;
+  name: string;
+  ext: string;
+  kind: string;
+  cat: string;
+  level: string | null;
+  size_bytes: number;
+  mtime: number | null;
+  collection?: string | null;
+  collection_name?: string | null;
+  collection_category?: string | null;
+  collection_level?: string | null;
+}
+export interface CollectionsPayload {
+  collections: LibraryCollection[];
+  totals: { collections: number; files: number; bytes: number };
+}
 export interface LibraryRoot {
   id: string;
   name: string;
@@ -396,7 +430,7 @@ export const api = {
     return req<MaterialsPayload>("/api/materials?" + qs.toString());
   },
   library: () => req<LibraryPayload>("/api/library"),
-
+  collections: () => req<CollectionsPayload>("/api/collections"),
   /* 极空间 */
   nasStatus: () =>
     req<{ configured: boolean; url: string | null; username: string | null }>("/api/nas/status"),

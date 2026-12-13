@@ -202,3 +202,70 @@ export const MATERIAL_KIND_LABEL: Record<string, string> = {
 export function roleLabel(role: string): string {
   return ROLE_LABEL[role] ?? role;
 }
+
+/* ---------------- 资源体系（Collection） ---------------- */
+
+export interface LibraryCollection {
+  id: string;
+  name: string;
+  category: string;
+  files: number;
+  bytes: number;
+  levels: Array<{ level: string; files: number }>;
+  kinds: Array<{ id: string; n: number }>;
+}
+
+export interface CollectionsPayload {
+  collections: LibraryCollection[];
+  totals: { collections: number; files: number; bytes: number };
+}
+
+/** 按体系聚合资源文件，供「资料库 → 体系卡片」使用 */
+export function buildCollections(db: DatabaseSync): CollectionsPayload {
+  const rows = db
+    .prepare(
+      `SELECT collection AS id, collection_name AS name, collection_category AS category,
+              COUNT(*) AS files, COALESCE(SUM(size_bytes),0) AS bytes
+         FROM resources
+        WHERE collection IS NOT NULL
+        GROUP BY collection
+        ORDER BY files DESC`
+    )
+    .all() as Array<{ id: string; name: string; category: string; files: number; bytes: number }>;
+
+  const collections: LibraryCollection[] = rows.map((r) => {
+    const levels = db
+      .prepare(
+        `SELECT collection_level AS level, COUNT(*) AS files
+           FROM resources WHERE collection = ? AND collection_level IS NOT NULL AND collection_level <> ''
+          GROUP BY collection_level ORDER BY collection_level`
+      )
+      .all(r.id) as Array<{ level: string; files: number }>;
+
+    const kinds = db
+      .prepare(
+        `SELECT kind AS id, COUNT(*) AS n FROM resources WHERE collection = ?
+          GROUP BY kind ORDER BY n DESC`
+      )
+      .all(r.id) as Array<{ id: string; n: number }>;
+
+    return {
+      id: r.id,
+      name: r.name,
+      category: r.category,
+      files: Number(r.files),
+      bytes: Number(r.bytes),
+      levels,
+      kinds,
+    };
+  });
+
+  return {
+    collections,
+    totals: {
+      collections: collections.length,
+      files: collections.reduce((n, c) => n + c.files, 0),
+      bytes: collections.reduce((n, c) => n + c.bytes, 0),
+    },
+  };
+}
