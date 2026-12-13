@@ -53,20 +53,41 @@ export interface MaterialsPayload {
   stats: { books: number; files: number; byRole: Record<string, number> };
 }
 
-export function buildMaterials(db: DatabaseSync, kind: MaterialKind): MaterialsPayload {
+export interface MaterialFilter {
+  seriesId?: string | null;
+  level?: string | null;
+}
+
+export function buildMaterials(
+  db: DatabaseSync,
+  kind: MaterialKind,
+  filter: MaterialFilter = {}
+): MaterialsPayload {
   const roles = KIND_ROLES[kind];
   if (!roles) throw new Error("UNKNOWN_KIND");
 
   const placeholders = roles.map(() => "?").join(",");
+  const where: string[] = ["a.role IN (" + placeholders + ")"];
+  const params: string[] = [...roles];
+
+  if (filter.seriesId) {
+    where.push("i.series_id = ?");
+    params.push(filter.seriesId);
+  }
+  if (filter.level) {
+    where.push("i.level = ?");
+    params.push(filter.level);
+  }
+
   const rows = db
     .prepare(
       `SELECT a.id AS asset_id, a.role, a.rel_path, a.size_bytes, a.mime,
               i.id AS item_id, i.title, i.level
          FROM assets a JOIN items i ON i.id = a.item_id
-        WHERE a.role IN (${placeholders})
+        WHERE ${where.join(" AND ")}
         ORDER BY i.level, i.title, a.role, a.rel_path`
     )
-    .all(...roles) as Array<{
+    .all(...params) as Array<{
     asset_id: string;
     role: string;
     rel_path: string;

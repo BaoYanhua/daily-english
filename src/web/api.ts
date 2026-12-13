@@ -173,6 +173,32 @@ export interface CoveragePayload {
 
 
 
+
+/* ---------------- 资料库信息架构 ---------------- */
+
+export interface LibraryLevel {
+  level: string;
+  items: number;
+  files: number;
+  byRole: Record<string, number>;
+}
+
+export interface LibrarySeries {
+  id: string | null;
+  name: string;
+  kind: string;
+  items: number;
+  files: number;
+  levels: LibraryLevel[];
+  byRole: Record<string, number>;
+  kinds: string[];
+}
+
+export interface LibraryPayload {
+  series: LibrarySeries[];
+  ungrouped: { files: number; byCat: Array<{ cat: string; n: number }> };
+  totals: { series: number; items: number; files: number; ungroupedFiles: number };
+}
 /* ---------------- 配套资源 ---------------- */
 
 export interface MaterialFile {
@@ -350,7 +376,13 @@ export const api = {
   },
   resourceStats: () => req<ResourceStats>("/api/resources/stats"),
   coverage: () => req<CoveragePayload>("/api/coverage"),
-  materials: (kind: string) => req<MaterialsPayload>("/api/materials?kind=" + encodeURIComponent(kind)),
+  materials: (kind: string, opts?: { series?: string | null; level?: string | null }) => {
+    const qs = new URLSearchParams({ kind });
+    if (opts?.series) qs.set("series", opts.series);
+    if (opts?.level) qs.set("level", opts.level);
+    return req<MaterialsPayload>("/api/materials?" + qs.toString());
+  },
+  library: () => req<LibraryPayload>("/api/library"),
 
   /* 定级测评 / 能力画像 */
   placementItems: () =>

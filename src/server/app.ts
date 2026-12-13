@@ -14,6 +14,7 @@ import { buildWeek, buildCalendar } from "./stats.ts";
 import { importV1 } from "./importV1.ts";
 import { buildCoverage } from "./coverage.ts";
 import { buildMaterials } from "./materials.ts";
+import { buildLibrary } from "./library.ts";
 import { PLACEMENT_ITEMS, scorePlacement, saveAssessment, latestAssessment, buildAbility, buildLevelPath } from "./placement.ts";
 import { getGoals, setGoals, buildWeeklyReport } from "./report.ts";
 import {
@@ -624,10 +625,20 @@ export function createApp(opts: AppOptions): http.Server {
         const child = ensureChild(db, url.searchParams.get("childId"));
         return sendJson(res, 200, buildWeeklyReport(db, child.id, child.name));
       }
+      if (p === "/api/library" && method === "GET") {
+        return sendJson(res, 200, buildLibrary(db));
+      }
+
       if (p === "/api/materials" && method === "GET") {
         const kind = String(url.searchParams.get("kind") ?? "practice");
+        const seriesId = url.searchParams.get("series");
+        const level = url.searchParams.get("level");
         try {
-          return sendJson(res, 200, buildMaterials(db, kind as never));
+          return sendJson(
+            res,
+            200,
+            buildMaterials(db, kind as never, { seriesId, level })
+          );
         } catch {
           return sendJson(res, 400, { error: "unknown kind" });
         }

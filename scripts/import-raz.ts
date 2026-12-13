@@ -25,7 +25,9 @@ const opt = (name: string): string | undefined => {
 const dir = opt("dir");
 const mediaRoot = opt("media-root") ?? process.env.MEDIA_ROOT;
 const level = opt("level") ?? "aa";
-const seriesName = opt("name") ?? "RAZ " + level.toUpperCase();
+// 系列名是"体系"（RAZ / 牛津树），级别是系列下的维度
+const seriesName = opt("name") ?? "RAZ";
+const seriesKey = opt("series") ?? "raz";
 const dataDir = opt("data") ?? path.resolve(import.meta.dirname, "../data");
 const skipResources = args.includes("--no-resources");
 
@@ -89,7 +91,7 @@ db.prepare(
 ).run(mediaAbs);
 
 const child = ensureChild(db);
-const r = importRazBooks(db, "raz-" + level.toLowerCase(), seriesName, books, child.id);
+const r = importRazBooks(db, seriesKey, seriesName, books, child.id);
 console.log("  ✅ 入库：系列 " + r.series + " / 书目 " + r.items + " / 载体 " + r.assets);
 
 if (!skipResources) {

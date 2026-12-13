@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, mediaUrl } from "../api.ts";
-import type { MaterialsPayload } from "../api.ts";
+import type { LibrarySeries, MaterialsPayload } from "../api.ts";
 
 const TITLES: Record<string, { title: string; hint: string }> = {
   practice: {
@@ -26,16 +26,25 @@ export default function MaterialsView({ kind }: { kind: string }) {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const [seriesList, setSeriesList] = useState<LibrarySeries[]>([]);
+  const [series, setSeries] = useState<string>("all");
 
   const meta = TITLES[kind] ?? { title: "配套资源", hint: "" };
 
   useEffect(() => {
+    api
+      .library()
+      .then((l) => setSeriesList(l.series))
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
     setData(null);
     api
-      .materials(kind)
+      .materials(kind, { series: series === "all" ? null : series })
       .then(setData)
       .catch((e: Error) => setError(e.message));
-  }, [kind]);
+  }, [kind, series]);
 
   const shown = useMemo(() => {
     const list = data?.books ?? [];
@@ -87,12 +96,28 @@ export default function MaterialsView({ kind }: { kind: string }) {
 
       {data.books.length > 0 && (
         <>
-          <input
-            className="search"
-            placeholder="搜书名"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
+          <div className="row" style={{ marginBottom: 10 }}>
+            <select
+              className="search"
+              style={{ marginBottom: 0, width: 180 }}
+              value={series}
+              onChange={(e) => setSeries(e.target.value)}
+            >
+              <option value="all">全部系列</option>
+              {seriesList.map((s) => (
+                <option key={s.id ?? s.name} value={s.id ?? ""}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+            <input
+              className="search"
+              style={{ marginBottom: 0, flex: 1 }}
+              placeholder="搜书名"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </div>
 
           <ul className="res-list">
             {shown.map((b) => {

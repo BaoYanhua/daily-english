@@ -9,6 +9,7 @@ import { ensureChild } from "../src/server/children.ts";
 import { prettyTitle, scanRazPack, importRazBooks } from "../src/server/razpack.ts";
 import { buildShelfBooks } from "../src/server/books.ts";
 import { buildMaterials, KIND_ROLES } from "../src/server/materials.ts";
+import { buildLibrary } from "../src/server/library.ts";
 
 function makeEnv(): { root: string; db: DatabaseSync; close: () => void } {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "els-raz-"));
@@ -204,4 +205,86 @@ test("配套资源：每种类型都有对应的角色映射", () => {
   assert.deepEqual(KIND_ROLES.practice, ["worksheet", "workbook"]);
   assert.deepEqual(KIND_ROLES.guide, ["plan"]);
   assert.ok(KIND_ROLES.book.includes("book"));
+});
+
+test("资料库：按系列聚合，含级别与材料构成", () => {
+  const env = makeEnv();
+  const media = path.join(env.root, "media");
+  try {
+    const child = ensureChild(env.db);
+    const pack = makePack(media);
+    const books = scanRazPack(pack, media, "RAZ AA");
+    importRazBooks(env.db, "raz", "RAZ", books, child.id);
+
+    const lib = buildLibrary(env.db);
+    assert.equal(lib.series.length, 1, "只有一个系列");
+    const s = lib.series[0];
+    assert.equal(s.name, "RAZ");
+    assert.equal(s.items, 3);
+    assert.ok(s.levels.length >= 1, "有级别分组");
+    assert.equal(s.levels[0].level, "RAZ AA");
+    assert.ok(s.byRole.book >= 1, "统计出绘本正文");
+    assert.ok(s.byRole.worksheet >= 1, "统计出练习页");
+    assert.ok(s.kinds.includes("book"));
+  } finally {
+    env.close();
+  }
+});
+
+test("资料库：多个系列互不干扰", () => {
+  const env = makeEnv();
+  const media = path.join(env.root, "media");
+  try {
+    const child = ensureChild(env.db);
+    // 系列 A：RAZ AA
+    const packA = makePack(media);
+    const booksA = scanRazPack(packA, media, "RAZ AA");
+    importRazBooks(env.db, "raz", "RAZ", booksA, child.id);
+
+    // 系列 B：造一个牛津树的包
+    const packB = path.join(media, "ORT pack");
+    put(packB, "Push/raz_lort1_push_clr.pdf");
+    const booksB = scanRazPack(packB, media, "ORT 1");
+    importRazBooks(env.db, "ort", "牛津树", booksB, child.id);
+
+    const lib = buildLibrary(env.db);
+    assert.equal(lib.series.length, 2);
+    const raz = lib.series.find((s) => s.name === "RAZ")!;
+    const ort = lib.series.find((s) => s.name === "牛津树")!;
+    assert.ok(raz && ort);
+    assert.equal(raz.levels[0].level, "RAZ AA");
+    assert.equal(ort.levels[0].level, "ORT 1");
+  } finally {
+    env.close();
+  }
+});
+
+test("材料接口：可按系列过滤，不串系列", () => {
+  const env = makeEnv();
+  const media = path.join(env.root, "media");
+  try {
+    const child = ensureChild(env.db);
+    const packA = makePack(media);
+    const booksA = scanRazPack(packA, media, "RAZ AA");
+    importRazBooks(env.db, "raz", "RAZ", booksA, child.id);
+
+    const packB = path.join(media, "ORT pack");
+    put(packB, "Push/raz_lort1_push_clr.pdf");
+    put(packB, "Push/raz_lort1_push_wksh.pdf");
+    const booksB = scanRazPack(packB, media, "ORT 1");
+    importRazBooks(env.db, "ort", "牛津树", booksB, child.id);
+
+    const lib = buildLibrary(env.db);
+    const razId = lib.series.find((s) => s.name === "RAZ")!.id!;
+    const ortId = lib.series.find((s) => s.name === "牛津树")!.id!;
+
+    const razPractice = buildMaterials(env.db, "practice", { seriesId: razId });
+    const ortPractice = buildMaterials(env.db, "practice", { seriesId: ortId });
+    assert.equal(razPractice.stats.books, 1, "RAZ 侧 1 本有练习（Animals Nap）");
+    assert.equal(ortPractice.stats.books, 1, "牛津树侧 1 本（Push）");
+    assert.equal(razPractice.stats.files, 2, "RAZ 练习文件 2 个");
+    assert.equal(ortPractice.stats.files, 1, "牛津树练习文件 1 个");
+  } finally {
+    env.close();
+  }
 });

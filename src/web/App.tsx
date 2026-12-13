@@ -227,7 +227,13 @@ export default function App() {
           <ShelfView onBack={backToToday} onOpenItem={(itemId) => setView({ t: "item", itemId })} />
         )}
 
-        {view.t === "tab" && view.tab === "vault" && <VaultView onBack={backToToday} />}
+        {view.t === "tab" && view.tab === "vault" && (
+          <VaultView
+            seriesId={view.sub}
+            onOpenSeries={(id) => setView({ t: "tab", tab: "vault", sub: id })}
+            onBack={() => setView({ t: "tab", tab: "vault" })}
+          />
+        )}
 
         {view.t === "tab" && (view.tab === "practice" || view.tab === "guide" || view.tab === "assessment") && (
           <MaterialsView kind={view.tab} />

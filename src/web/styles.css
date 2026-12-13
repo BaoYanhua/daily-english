@@ -1495,3 +1495,72 @@ iframe.pdf {
     display: none;
   }
 }
+
+/* ---------- 资料库：系列卡片 ---------- */
+
+.series-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.series-card {
+  text-align: left;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+}
+
+.series-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(30, 41, 82, 0.09);
+  border-color: #cfd8ee;
+}
+
+.series-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.series-head b {
+  font-size: 17px;
+}
+
+.series-nums {
+  display: flex;
+  gap: 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.series-nums b {
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.series-levels {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.series-kinds {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #4b5566;
+  border-top: 1px dashed var(--line);
+  padding-top: 8px;
+}
+
+.series-kind {
+  white-space: nowrap;
+}
