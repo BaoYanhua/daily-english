@@ -1,0 +1,12 @@
+# 仓库根只跟踪这两个目录，其余（其他 session 的文件、临时产物）一律忽略
+/*
+
+# 但仓库自身的两个配置文件必须入库，否则克隆端拿不到行尾规则
+!.gitignore
+!.gitattributes
+
+!build/
+!英语学习中心/
+
+# build.js 自动生成的语法校验副本，不入库
+build/_bundle-check.js

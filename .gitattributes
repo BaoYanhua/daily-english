@@ -1,0 +1,16 @@
+# 默认按文本处理，交给 git 决定是否转换
+* text=auto
+
+# Windows 批处理必须保持 CRLF，否则 cmd 逐行解析会出错
+*.bat text eol=crlf
+
+# 这两个文件本身也固定 LF，避免 "text=auto" 让它们随系统变成 CRLF
+.gitattributes text eol=lf
+.gitignore text eol=lf
+
+# 其余统一 LF
+*.js text eol=lf
+*.html text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.json text eol=lf
