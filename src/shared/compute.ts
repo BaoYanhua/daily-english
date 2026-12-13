@@ -1,0 +1,317 @@
+import type { DatabaseSync } from "node:sqlite";
+import { TASK_DEFS, ACTIVE_TASK_IDS, isActiveTask } from "./tasks.ts";
+import type { TaskId } from "./types.ts";
+import { bandOf, levelDistance } from "./levels.ts";
+import type { Band } from "./levels.ts";
+
+/* ---------------- 日期（统一本地时区） ---------------- */
+
+/**
+ * 本地日期键 YYYY-MM-DD。
+ * 所有写库时间都用 datetime('now','localtime')，与这里保持同一时区，
+ * 否则 UTC 与本地日混用会在 00:00–08:00 区间错一天。
+ */
+export function dateKey(d = new Date()): string {
+  const p = (n: number) => (n < 10 ? "0" + n : String(n));
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+
+export function nowLocal(): string {
+  const d = new Date();
+  const p = (n: number) => (n < 10 ? "0" + n : String(n));
+  return (
+    d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) +
+    " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds())
+  );
+}
+
+export function shiftDate(key: string, days: number): string {
+  const [y, m, d] = key.split("-").map(Number);
+  return dateKey(new Date(y, m - 1, d + days));
+}
+
+/* ---------------- 勾选读写 ---------------- */
+
+interface DayRow {
+  task: string;
+  done: number;
+  item_id: string | null;
+  completed_at: string | null;
+  stars: number;
+}
+
+function readRows(db: DatabaseSync, childId: string, date: string): DayRow[] {
+  return db
+    .prepare(
+      "SELECT task, done, item_id, completed_at, stars FROM day_tasks WHERE child_id = ? AND date = ?"
+    )
+    .all(childId, date) as unknown as DayRow[];
+}
+
+export function ensureTaskRow(db: DatabaseSync, childId: string, date: string, task: string): void {
+  db.prepare(
+    "INSERT OR IGNORE INTO day_tasks (child_id, date, task, done) VALUES (?, ?, ?, 0)"
+  ).run(childId, date, task);
+}
+
+/** 完成 / 撤销。幂等：重复完成不会重复加星。 */
+export function setTaskDone(
+  db: DatabaseSync,
+  childId: string,
+  date: string,
+  task: string,
+  done: boolean
+): void {
+  ensureTaskRow(db, childId, date, task);
+
+  if (done) {
+    db.prepare(
+      `UPDATE day_tasks
+         SET done = 1,
+             completed_at = COALESCE(completed_at, ?),
+             stars = CASE WHEN done = 1 THEN stars ELSE 1 END
+       WHERE child_id = ? AND date = ? AND task = ?`
+    ).run(nowLocal(), childId, date, task);
+  } else {
+    db.prepare(
+      `UPDATE day_tasks SET done = 0, completed_at = NULL, stars = 0
+       WHERE child_id = ? AND date = ? AND task = ?`
+    ).run(childId, date, task);
+  }
+}
+
+/** 学习行为发生后自动勾上对应任务（只能加不能减） */
+export function autoTick(db: DatabaseSync, childId: string, task: string, date = dateKey()): void {
+  if (!isActiveTask(task)) return;
+  setTaskDone(db, childId, date, task, true);
+}
+
+/* ---------------- 星星与连击 ---------------- */
+
+const BONUS_ALL_DONE = 5;
+
+export function starsForDate(db: DatabaseSync, childId: string, date: string): number {
+  const rows = readRows(db, childId, date);
+  const done = rows.filter((r) => r.done);
+  if (done.length === 0) return 0;
+  const base = done.reduce((s, r) => s + (r.stars || 1), 0);
+  return base + (done.length >= ACTIVE_TASK_IDS.length ? BONUS_ALL_DONE : 0);
+}
+
+export function totalStars(db: DatabaseSync, childId: string): number {
+  const rows = db
+    .prepare(
+      `SELECT date, COUNT(*) AS n, SUM(stars) AS s
+         FROM day_tasks WHERE child_id = ? AND done = 1 GROUP BY date`
+    )
+    .all(childId) as Array<{ date: string; n: number; s: number }>;
+
+  let total = 0;
+  for (const r of rows) {
+    const n = Number(r.n) || 0;
+    if (n === 0) continue;
+    total += Number(r.s) || n;
+    if (n >= ACTIVE_TASK_IDS.length) total += BONUS_ALL_DONE;
+  }
+  return total;
+}
+
+export function hasActivity(db: DatabaseSync, childId: string, date: string): boolean {
+  return !!db
+    .prepare("SELECT 1 AS x FROM day_tasks WHERE child_id = ? AND date = ? AND done = 1 LIMIT 1")
+    .get(childId, date);
+}
+
+/** 今天还没开始不算断（从昨天往前数）；昨天也没做才是 0 */
+export function streak(db: DatabaseSync, childId: string, ref = dateKey()): number {
+  let cur = ref;
+  if (!hasActivity(db, childId, cur)) {
+    cur = shiftDate(cur, -1);
+    if (!hasActivity(db, childId, cur)) return 0;
+  }
+  let n = 0;
+  while (hasActivity(db, childId, cur) && n < 4000) {
+    n++;
+    cur = shiftDate(cur, -1);
+  }
+  return n;
+}
+
+/* ---------------- 选材 ---------------- */
+
+interface ItemLite {
+  id: string;
+  title: string;
+  kind: string;
+  level: string | null;
+  seq: number | null;
+  assetId: string | null;
+  finished: number;
+  hasAudio: number;
+  hasVideo: number;
+}
+
+function loadItems(db: DatabaseSync, childId: string): ItemLite[] {
+  return db
+    .prepare(
+      `SELECT i.id, i.title, i.kind, i.level, i.seq,
+         (SELECT a.id FROM assets a WHERE a.item_id = i.id
+           ORDER BY CASE a.role WHEN 'pdf' THEN 0 WHEN 'video' THEN 1 ELSE 2 END LIMIT 1) AS assetId,
+         COALESCE((SELECT p.finished FROM progress p WHERE p.child_id = ? AND p.item_id = i.id), 0) AS finished,
+         EXISTS(SELECT 1 FROM assets a WHERE a.item_id = i.id AND a.role = 'audio') AS hasAudio,
+         EXISTS(SELECT 1 FROM assets a WHERE a.item_id = i.id AND a.role = 'video') AS hasVideo
+       FROM items i`
+    )
+    .all(childId) as unknown as ItemLite[];
+}
+
+/**
+ * 挑一个最合适的条目：
+ *   同级别 > 相邻级别 > 其他级别；
+ *   同档内：没读过的优先 > 序号小的优先 > 标题排序（保证可复现）
+ */
+function pickBest(
+  items: ItemLite[],
+  childBand: Band | null,
+  pred: (i: ItemLite) => boolean
+): ItemLite | null {
+  const pool = items.filter(pred);
+  if (!pool.length) return null;
+
+  const scored = pool.map((i) => ({
+    i,
+    r: levelDistance(childBand, bandOf(i.level)),
+  }));
+
+  scored.sort(
+    (a, b) =>
+      a.r - b.r ||
+      a.i.finished - b.i.finished ||
+      (a.i.seq ?? 9999) - (b.i.seq ?? 9999) ||
+      a.i.title.localeCompare(b.i.title)
+  );
+  return scored[0].i;
+}
+
+const isBook = (i: ItemLite) => i.hasVideo === 0;
+const isVideo = (i: ItemLite) => i.hasVideo === 1;
+
+/* ---------------- 今日任务 ---------------- */
+
+export interface TodayTask {
+  id: TaskId;
+  name: string;
+  icon: string;
+  minutes: number;
+  hint: string;
+  done: boolean;
+  completedAt: string | null;
+  stars: number;
+  target: { itemId: string; title: string; assetId: string | null; level: string | null } | null;
+  levelFallback: boolean;
+}
+
+export interface TodayPayload {
+  date: string;
+  tasks: TodayTask[];
+  stats: {
+    done: number;
+    total: number;
+    starsToday: number;
+    starsTotal: number;
+    streak: number;
+    allDone: boolean;
+  };
+}
+
+/**
+ * 今日任务台。
+ * 选题一旦写入 day_tasks.item_id 就固定，当天不再变动。
+ */
+export function buildToday(
+  db: DatabaseSync,
+  childId: string,
+  level: string | null,
+  date = dateKey()
+): TodayPayload {
+  let rows = readRows(db, childId, date);
+  const items = loadItems(db, childId);
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const childBand = bandOf(level);
+
+  const rowOf = (task: string) => rows.find((r) => r.task === task);
+  const needsPick = (task: string) => {
+    const r = rowOf(task);
+    return !r || !r.item_id;
+  };
+
+  const readPick = needsPick("read") ? pickBest(items, childBand, isBook) : null;
+  const listenPick = needsPick("listen")
+    ? pickBest(items, childBand, (i) => isBook(i) && i.hasAudio === 1) ?? readPick
+    : null;
+  const speakPick = needsPick("speak")
+    ? pickBest(items, childBand, (i) => (isBook(i) && i.hasAudio === 1) || i.hasVideo === 1)
+    : null;
+  const videoPick = needsPick("video") ? pickBest(items, childBand, isVideo) : null;
+
+  const assignment: Record<string, string | null> = {
+    listen: listenPick?.id ?? null,
+    read: readPick?.id ?? null,
+    phonics: null, // 拼读没有具体条目
+    speak: speakPick?.id ?? null,
+    video: videoPick?.id ?? null,
+  };
+
+  db.exec("BEGIN");
+  try {
+    for (const [task, itemId] of Object.entries(assignment)) {
+      if (!needsPick(task)) continue;
+      db.prepare(
+        `INSERT INTO day_tasks (child_id, date, task, done, item_id) VALUES (?, ?, ?, 0, ?)
+         ON CONFLICT(child_id, date, task) DO UPDATE
+           SET item_id = COALESCE(day_tasks.item_id, excluded.item_id)`
+      ).run(childId, date, task, itemId);
+    }
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+
+  rows = readRows(db, childId, date);
+  const rowMap = new Map(rows.map((r) => [r.task, r]));
+
+  const tasks: TodayTask[] = TASK_DEFS.map((t) => {
+    const r = rowMap.get(t.id);
+    const it = r?.item_id ? byId.get(r.item_id) ?? null : null;
+    return {
+      id: t.id,
+      name: t.name,
+      icon: t.icon,
+      minutes: t.minutes,
+      hint: t.hint,
+      done: !!r?.done,
+      completedAt: r?.completed_at ?? null,
+      stars: r?.stars ?? 0,
+      target: it ? { itemId: it.id, title: it.title, assetId: it.assetId, level: it.level } : null,
+      levelFallback: !!(it && level && it.level && bandOf(it.level) && childBand
+        ? levelDistance(childBand, bandOf(it.level)) > 0
+        : false),
+    };
+  });
+
+  const doneCount = tasks.filter((t) => t.done).length;
+
+  return {
+    date,
+    tasks,
+    stats: {
+      done: doneCount,
+      total: tasks.length,
+      starsToday: starsForDate(db, childId, date),
+      starsTotal: totalStars(db, childId),
+      streak: streak(db, childId, date),
+      allDone: doneCount === tasks.length,
+    },
+  };
+}

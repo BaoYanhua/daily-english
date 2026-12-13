@@ -32,10 +32,40 @@ export interface ChildRow {
   target_level: string | null;
 }
 
-export interface Bootstrap {
+export interface TodayTarget {
+  itemId: string;
+  title: string;
+  assetId: string | null;
+  level: string | null;
+}
+
+export interface TodayTask {
+  id: string;
+  name: string;
+  icon: string;
+  minutes: number;
+  hint: string;
+  done: boolean;
+  completedAt: string | null;
+  stars: number;
+  target: TodayTarget | null;
+  levelFallback: boolean;
+}
+
+export interface TodayStats {
+  done: number;
+  total: number;
+  starsToday: number;
+  starsTotal: number;
+  streak: number;
+  allDone: boolean;
+}
+
+export interface TodayPayload {
+  date: string;
   child: ChildRow;
-  children: ChildRow[];
-  counts: { series: number; items: number; assets: number; finished: number };
+  tasks: TodayTask[];
+  stats: TodayStats;
 }
 
 export interface ItemDetail {
@@ -43,6 +73,15 @@ export interface ItemDetail {
   assets: AssetRow[];
   progress: ProgressRow | null;
   childId: string;
+}
+
+export interface RecordingRow {
+  id: string;
+  item_id: string | null;
+  label: string | null;
+  rel_path: string;
+  dur_s: number | null;
+  created_at: string;
 }
 
 const PW_KEY = "els.password";
@@ -62,24 +101,24 @@ async function req<T>(url: string, init?: RequestInit): Promise<T> {
   if (pw) headers.set("x-app-password", pw);
 
   const res = await fetch(url, { ...init, headers });
-  if (!res.ok) {
-    throw new Error("HTTP " + res.status + " " + (await res.text()).slice(0, 200));
-  }
+  if (!res.ok) throw new Error("HTTP " + res.status + " " + (await res.text()).slice(0, 160));
   return (await res.json()) as T;
 }
 
-function postJson<T>(url: string, body: unknown): Promise<T> {
+function postJson<T>(url: string, body: unknown, keepalive = false): Promise<T> {
   return req<T>(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
+    keepalive,
   });
 }
 
 export const api = {
-  health: () => req<{ ok: boolean }>("/api/health"),
-  bootstrap: () => req<Bootstrap>("/api/bootstrap"),
-  series: () => req<Array<{ id: string; name: string; item_count: number }>>("/api/series"),
+  today: () => req<TodayPayload>("/api/today"),
+  completeTask: (body: { task: string; done?: boolean; itemId?: string }) =>
+    postJson<{ ok: boolean; task: TodayTask | null; stats: TodayStats }>("/api/today/complete", body),
+
   items: (query = "") => req<ItemRow[]>("/api/items" + query),
   item: (id: string) => req<ItemDetail>("/api/items/" + encodeURIComponent(id)),
 
@@ -89,16 +128,34 @@ export const api = {
     finished?: boolean;
     countPlay?: boolean;
     childId?: string;
-  }) => postJson<ProgressRow>("/api/progress", body),
+    keepalive?: boolean;
+  }) => {
+    const { keepalive, ...rest } = body;
+    return postJson<ProgressRow>("/api/progress", rest, !!keepalive);
+  },
 
   addSession: (body: {
     itemId?: string | null;
     kind: "read" | "listen" | "watch";
     minutes: number;
     childId?: string;
-  }) => postJson<{ ok: boolean }>("/api/sessions", body),
+    keepalive?: boolean;
+  }) => {
+    const { keepalive, ...rest } = body;
+    return postJson<{ ok: boolean }>("/api/sessions", rest, !!keepalive);
+  },
+
+  recordings: (itemId?: string) =>
+    req<RecordingRow[]>("/api/recordings" + (itemId ? "?itemId=" + encodeURIComponent(itemId) : "")),
+
+  saveRecording: (body: { itemId?: string; label?: string; mime: string; dataUrl: string; dur: number }) =>
+    postJson<RecordingRow>("/api/recordings", body),
 };
 
 export function mediaUrl(assetId: string): string {
   return "/media/" + encodeURIComponent(assetId);
+}
+
+export function recordingUrl(id: string): string {
+  return "/recordings/" + encodeURIComponent(id);
 }

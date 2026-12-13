@@ -64,7 +64,7 @@ async function withApp(
   extra?: Partial<AppOptions>
 ): Promise<void> {
   const env = setup();
-  const server = createApp({ db: env.db, mediaRoot: env.mediaRoot, webDist: null, ...extra });
+  const server = createApp({ db: env.db, mediaRoot: env.mediaRoot, dataDir: env.dataDir, webDist: null, ...extra });
   const base = await listen(server);
   try {
     await fn({ base, env });
@@ -94,10 +94,15 @@ test("迁移幂等：重复打开不会重复执行", () => {
   const env = setup();
   const { dataDir } = env;
   try {
+    const countOf = (db: { prepare: (s: string) => { get: () => unknown } }): number =>
+      Number((db.prepare("SELECT COUNT(*) AS n FROM schema_migrations").get() as { n: number }).n);
+
+    const before = countOf(env.db);
+    assert.ok(before >= 1, "首次打开应至少执行一个迁移");
+
     env.db.close();
     const again = openDb(dataDir);
-    const row = again.prepare("SELECT COUNT(*) AS n FROM schema_migrations").get() as { n: number };
-    assert.equal(Number(row.n), 1);
+    assert.equal(countOf(again), before, "第二次打开不应再执行任何迁移");
     again.close();
   } finally {
     void dispose(env);

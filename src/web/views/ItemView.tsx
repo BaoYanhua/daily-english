@@ -1,0 +1,369 @@
+import { useEffect, useRef, useState } from "react";
+import type { SyntheticEvent } from "react";
+import { api, mediaUrl, recordingUrl } from "../api.ts";
+import type { AssetRow, ItemDetail, RecordingRow } from "../api.ts";
+
+const REPORT_MS = 5000;
+
+function fmtTime(s: number): string {
+  const sec = Math.max(0, Math.floor(s));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const r = sec % 60;
+  return (h > 0 ? h + ":" : "") + String(m).padStart(h > 0 ? 2 : 1, "0") + ":" + String(r).padStart(2, "0");
+}
+
+/* ---------------- 播放器 ---------------- */
+
+interface PlayerProps {
+  asset: AssetRow;
+  startAt: number;
+  onTick: (pos: number, dur: number) => void;
+  onFinished: (pos: number, dur: number) => void;
+  onMarkRead: () => void;
+}
+
+function Player({ asset, startAt, onTick, onFinished, onMarkRead }: PlayerProps) {
+  const resumed = useRef(false);
+  const src = mediaUrl(asset.id);
+
+  useEffect(() => {
+    resumed.current = false;
+  }, [asset.id]);
+
+  const onMeta = (e: SyntheticEvent<HTMLMediaElement>) => {
+    const el = e.currentTarget;
+    if (!resumed.current && startAt > 3 && Number.isFinite(el.duration) && startAt < el.duration - 3) {
+      el.currentTime = startAt;
+    }
+    resumed.current = true;
+  };
+
+  if (asset.mime.startsWith("video/")) {
+    return (
+      <div className="stage">
+        <video
+          key={asset.id}
+          src={src}
+          controls
+          preload="metadata"
+          onLoadedMetadata={onMeta}
+          onTimeUpdate={(e) => onTick(e.currentTarget.currentTime, e.currentTarget.duration || 0)}
+          onEnded={(e) => onFinished(e.currentTarget.duration || 0, e.currentTarget.duration || 0)}
+        />
+      </div>
+    );
+  }
+
+  if (asset.mime.startsWith("audio/")) {
+    return (
+      <div className="stage" style={{ padding: 22, background: "#fff", border: "1px solid var(--line)" }}>
+        <audio
+          key={asset.id}
+          src={src}
+          controls
+          preload="metadata"
+          style={{ width: "100%" }}
+          onLoadedMetadata={onMeta}
+          onTimeUpdate={(e) => onTick(e.currentTarget.currentTime, e.currentTarget.duration || 0)}
+          onEnded={(e) => onFinished(e.currentTarget.duration || 0, e.currentTarget.duration || 0)}
+        />
+      </div>
+    );
+  }
+
+  if (asset.mime === "application/pdf") {
+    return (
+      <>
+        <iframe className="pdf" src={src} title={asset.rel_path} />
+        <div className="row" style={{ marginTop: 10 }}>
+          <button className="btn primary" onClick={onMarkRead}>
+            标记为读完
+          </button>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <div className="empty">
+      这个文件类型浏览器可能打不开：
+      <br />
+      <a href={src} target="_blank" rel="noreferrer">
+        在新窗口打开
+      </a>
+    </div>
+  );
+}
+
+/* ---------------- 录音 ---------------- */
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result));
+    fr.onerror = () => reject(fr.error ?? new Error("读取录音失败"));
+    fr.readAsDataURL(blob);
+  });
+}
+
+function Recorder({ itemId, onSaved }: { itemId: string; onSaved: () => void }) {
+  const [recording, setRecording] = useState(false);
+  const [secs, setSecs] = useState(0);
+  const [msg, setMsg] = useState<string | null>(null);
+  const recRef = useRef<MediaRecorder | null>(null);
+  const chunks = useRef<Blob[]>([]);
+  const timer = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timer.current) window.clearInterval(timer.current);
+      recRef.current?.stream.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  async function start() {
+    setMsg(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mr = new MediaRecorder(stream);
+      chunks.current = [];
+      mr.ondataavailable = (e) => {
+        if (e.data.size > 0) chunks.current.push(e.data);
+      };
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        if (timer.current) window.clearInterval(timer.current);
+        const blob = new Blob(chunks.current, { type: mr.mimeType || "audio/webm" });
+        if (blob.size < 400) {
+          setMsg("录音太短，再试一次");
+          setRecording(false);
+          return;
+        }
+        try {
+          setMsg("上传中…");
+          const dataUrl = await blobToDataUrl(blob);
+          await api.saveRecording({
+            itemId,
+            label: new Date().toLocaleString(),
+            mime: blob.type.split(";")[0],
+            dataUrl,
+            dur: secs,
+          });
+          setMsg("已保存 ✓ 点上面播放听听");
+          onSaved();
+        } catch (e) {
+          setMsg("保存失败：" + (e as Error).message);
+        } finally {
+          setRecording(false);
+        }
+      };
+      recRef.current = mr;
+      mr.start();
+      setRecording(true);
+      setSecs(0);
+      timer.current = window.setInterval(() => setSecs((s) => s + 1), 1000);
+    } catch (e) {
+      setMsg("拿不到麦克风权限：" + (e as Error).message);
+    }
+  }
+
+  function stop() {
+    recRef.current?.stop();
+  }
+
+  return (
+    <div className="recorder">
+      <h3>🎙️ 跟读录音</h3>
+      <div className="row">
+        {recording ? (
+          <button className="btn primary" onClick={stop}>
+            停止并保存（{secs}s）
+          </button>
+        ) : (
+          <button className="btn" onClick={start}>
+            开始录音
+          </button>
+        )}
+        {msg && <span className="saved-hint">{msg}</span>}
+      </div>
+      <p className="saved-hint" style={{ marginBottom: 0 }}>
+        读完一段就录下来，回听比家长纠正更有效。
+      </p>
+    </div>
+  );
+}
+
+/* ---------------- 条目页 ---------------- */
+
+interface Props {
+  itemId: string;
+  onBack: () => void;
+}
+
+export default function ItemView({ itemId, onBack }: Props) {
+  const [detail, setDetail] = useState<ItemDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [active, setActive] = useState<string | null>(null);
+  const [recs, setRecs] = useState<RecordingRow[]>([]);
+  const [hint, setHint] = useState<string | null>(null);
+
+  const counted = useRef(false);
+  const lastAt = useRef(0);
+  const lastPos = useRef(0);
+  const lastDur = useRef(0);
+  const startedAt = useRef<number>(Date.now());
+  const reportRef = useRef<((pos: number, dur: number, finished?: boolean, keepalive?: boolean) => void) | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    setDetail(null);
+    api
+      .item(itemId)
+      .then((d) => {
+        if (!alive) return;
+        setDetail(d);
+        setActive(d.assets[0]?.id ?? null);
+        counted.current = false;
+        startedAt.current = Date.now();
+        lastPos.current = d.progress?.position ?? 0;
+        setHint(
+          d.progress && !d.progress.finished && d.progress.position > 3
+            ? "上次看到 " + fmtTime(d.progress.position)
+            : d.progress?.finished
+            ? "已读完"
+            : null
+        );
+      })
+      .catch((e: Error) => alive && setError(e.message));
+
+    api
+      .recordings(itemId)
+      .then((r) => alive && setRecs(r))
+      .catch(() => undefined);
+
+    return () => {
+      alive = false;
+    };
+  }, [itemId]);
+
+  // 报告函数（放 ref 里，供卸载时调用）
+  reportRef.current = (pos, dur, finished = false, keepalive = false) => {
+    if (!detail) return;
+    lastPos.current = pos;
+    lastDur.current = dur;
+    const countPlay = !counted.current;
+    counted.current = true;
+    const done = finished || (dur > 0 && pos / dur > 0.95);
+    api
+      .saveProgress({
+        itemId: detail.item.id,
+        position: pos,
+        finished: done,
+        countPlay,
+        childId: detail.childId,
+        keepalive,
+      })
+      .then(() => {
+        if (done) setHint("已读完 ✓");
+        else if (!keepalive) setHint("已记录到 " + fmtTime(pos));
+      })
+      .catch(() => undefined);
+  };
+
+  // 离开页面时把最后位置补发一次（keepalive 保证请求不被取消）
+  useEffect(() => {
+    return () => {
+      if (lastPos.current > 0 && detail) {
+        const minutes = Math.max(1, Math.round((Date.now() - startedAt.current) / 60000));
+        const kind = detail.item.kind === "video" ? "watch" : detail.item.kind === "audio" ? "listen" : "read";
+        api.addSession({ itemId: detail.item.id, kind, minutes, childId: detail.childId, keepalive: true }).catch(
+          () => undefined
+        );
+        reportRef.current?.(lastPos.current, lastDur.current, false, true);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail?.item.id]);
+
+  function onTick(pos: number, dur: number) {
+    const now = Date.now();
+    if (now - lastAt.current < REPORT_MS) return;
+    lastAt.current = now;
+    reportRef.current?.(pos, dur);
+  }
+
+  if (error) {
+    return (
+      <>
+        <button className="btn ghost" onClick={onBack}>
+          ← 返回
+        </button>
+        <div className="banner error">{error}</div>
+      </>
+    );
+  }
+
+  if (!detail) return <div className="empty">加载中…</div>;
+
+  const current = detail.assets.find((a) => a.id === active) ?? null;
+  const startAt = detail.progress?.position ?? 0;
+
+  return (
+    <>
+      <div className="player-head">
+        <button className="btn ghost" onClick={onBack}>
+          ← 返回
+        </button>
+        <h2>{detail.item.title}</h2>
+        <span className="pill">{detail.item.level ?? "未分级"}</span>
+        {hint && <span className="saved-hint">{hint}</span>}
+      </div>
+
+      <div className="asset-tabs">
+        {detail.assets.map((a) => (
+          <button
+            key={a.id}
+            className={"chip" + (a.id === active ? " on" : "")}
+            onClick={() => setActive(a.id)}
+          >
+            {a.role} · {a.rel_path.split(".").pop()}
+          </button>
+        ))}
+      </div>
+
+      {current ? (
+        <Player
+          asset={current}
+          startAt={startAt}
+          onTick={onTick}
+          onFinished={(pos, dur) => reportRef.current?.(pos, dur, true)}
+          onMarkRead={() => reportRef.current?.(1, 0, true)}
+        />
+      ) : (
+        <div className="empty">这个条目还没有可用文件。</div>
+      )}
+
+      <Recorder
+        itemId={detail.item.id}
+        onSaved={() => {
+          api
+            .recordings(itemId)
+            .then((r) => setRecs(r))
+            .catch(() => undefined);
+        }}
+      />
+
+      {recs.length > 0 && (
+        <ul className="rec-list">
+          {recs.map((r) => (
+            <li key={r.id}>
+              <span>{r.created_at}</span>
+              <audio src={recordingUrl(r.id)} controls preload="none" />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}

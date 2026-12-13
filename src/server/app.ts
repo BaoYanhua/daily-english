@@ -6,10 +6,15 @@ import type { DatabaseSync } from "node:sqlite";
 import { resolveAssetPath, streamFile } from "./media.ts";
 import { mimeOf, joinInsideRoot } from "../shared/paths.ts";
 import { ensureChild, listChildren } from "./children.ts";
+import { saveRecording, resolveRecording, listRecordings } from "./recordings.ts";
+import { buildToday, setTaskDone, autoTick, dateKey } from "../shared/compute.ts";
+import { SESSION_TO_TASK, isActiveTask } from "../shared/tasks.ts";
 
 export interface AppOptions {
   db: DatabaseSync;
   mediaRoot: string;
+  /** 运行时数据目录（SQLite / 录音 / 封面） */
+  dataDir: string;
   /** 前端构建产物目录；为空则只提供 API */
   webDist?: string | null;
   /** 设置了就要求请求头 x-app-password 匹配 */
@@ -85,7 +90,7 @@ function serveStatic(
 }
 
 export function createApp(opts: AppOptions): http.Server {
-  const { db, mediaRoot, webDist, password } = opts;
+  const { db, mediaRoot, dataDir, webDist, password } = opts;
 
   return http.createServer(async (req, res) => {
     try {
@@ -200,12 +205,12 @@ export function createApp(opts: AppOptions): http.Server {
 
         db.prepare(
           `INSERT INTO progress (child_id, item_id, position, finished, play_count, updated_at)
-           VALUES (?, ?, ?, ?, ?, datetime('now'))
+           VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))
            ON CONFLICT(child_id, item_id) DO UPDATE SET
              position   = excluded.position,
              finished   = MAX(progress.finished, excluded.finished),
              play_count = progress.play_count + ?,
-             updated_at = datetime('now')`
+             updated_at = datetime('now','localtime')`
         ).run(child.id, itemId, position, finished, bump, bump);
 
         const row = db
@@ -223,10 +228,93 @@ export function createApp(opts: AppOptions): http.Server {
 
         db.prepare(
           `INSERT INTO sessions (id, child_id, item_id, kind, started_at, minutes)
-           VALUES (?, ?, ?, ?, datetime('now'), ?)`
+           VALUES (?, ?, ?, ?, datetime('now','localtime'), ?)`
         ).run(randomUUID(), child.id, itemId, kind, minutes);
 
+        // 学习行为自动勾上对应任务；老师手动勾选的是 phonics
+        autoTick(db, child.id, SESSION_TO_TASK[kind as "read" | "listen" | "watch"]);
+
         return sendJson(res, 201, { ok: true, childId: child.id });
+      }
+
+      /* ---------------- 今日任务台 ---------------- */
+
+      if (p === "/api/today" && method === "GET") {
+        const child = ensureChild(db, url.searchParams.get("childId"));
+        const raw = url.searchParams.get("date");
+        const date = raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : dateKey();
+        return sendJson(res, 200, { child, ...buildToday(db, child.id, child.level, date) });
+      }
+
+      if (p === "/api/today/complete" && method === "POST") {
+        const body = await readJson(req);
+        const child = ensureChild(db, body.childId as string | undefined);
+        const task = String(body.task ?? "");
+        if (!isActiveTask(task)) return sendJson(res, 400, { error: "unknown task" });
+
+        const rawDate = typeof body.date === "string" ? body.date : "";
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : dateKey();
+        const done = body.done !== false;
+
+        // 允许前端显式指定要做哪本书（覆盖当天已锁定的选题）
+        if (body.itemId) {
+          const itemId = String(body.itemId);
+          const exists = db.prepare("SELECT 1 AS x FROM items WHERE id = ?").get(itemId);
+          if (!exists) return sendJson(res, 404, { error: "item not found" });
+          db.prepare(
+            `INSERT INTO day_tasks (child_id, date, task, done, item_id) VALUES (?, ?, ?, 0, ?)
+             ON CONFLICT(child_id, date, task) DO UPDATE SET item_id = excluded.item_id`
+          ).run(child.id, date, task, itemId);
+        }
+
+        setTaskDone(db, child.id, date, task, done);
+        const payload = buildToday(db, child.id, child.level, date);
+        return sendJson(res, 200, {
+          ok: true,
+          task: payload.tasks.find((t) => t.id === task) ?? null,
+          stats: payload.stats,
+        });
+      }
+
+      /* ---------------- 录音 ---------------- */
+
+      if (p === "/api/recordings" && method === "POST") {
+        const body = await readJson(req, 12_000_000);
+        const child = ensureChild(db, body.childId as string | undefined);
+        try {
+          const row = saveRecording(db, dataDir, {
+            childId: child.id,
+            itemId: body.itemId ? String(body.itemId) : null,
+            label: body.label ? String(body.label).slice(0, 120) : null,
+            mime: String(body.mime ?? ""),
+            dataUrl: String(body.dataUrl ?? ""),
+            dur: Number(body.dur ?? 0),
+          });
+          autoTick(db, child.id, "speak");
+          return sendJson(res, 201, row);
+        } catch (e) {
+          const msg = (e as Error).message;
+          return sendJson(res, msg === "TOO_LARGE" ? 413 : 400, { error: msg });
+        }
+      }
+
+      if (p === "/api/recordings" && method === "GET") {
+        const child = ensureChild(db, url.searchParams.get("childId"));
+        const itemId = url.searchParams.get("itemId");
+        const limit = Number(url.searchParams.get("limit") ?? 100);
+        return sendJson(res, 200, listRecordings(db, child.id, itemId, limit));
+      }
+
+      const mRec = /^\/recordings\/([^/]+)$/.exec(p);
+      if (mRec && (method === "GET" || method === "HEAD")) {
+        const id = decodeURIComponent(mRec[1]);
+        const row = db.prepare("SELECT rel_path FROM recordings WHERE id = ?").get(id) as
+          | { rel_path: string }
+          | undefined;
+        if (!row) return sendJson(res, 404, { error: "recording not found" });
+        const abs = resolveRecording(dataDir, row.rel_path);
+        if (!abs) return sendJson(res, 404, { error: "recording unavailable" });
+        return streamFile(req, res, abs, mimeOf(abs));
       }
 
       /* ---------------- 媒体 ---------------- */

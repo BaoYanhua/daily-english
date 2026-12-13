@@ -18,7 +18,7 @@ const db = openDb(DATA_DIR);
 
 const webDist = fs.existsSync(path.join(WEB_DIST, "index.html")) ? WEB_DIST : null;
 
-const server = createApp({ db, mediaRoot: MEDIA_ROOT, webDist, password: PASSWORD });
+const server = createApp({ db, mediaRoot: MEDIA_ROOT, dataDir: DATA_DIR, webDist, password: PASSWORD });
 
 server.listen(PORT, () => {
   console.log("");
