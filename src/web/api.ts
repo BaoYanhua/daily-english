@@ -384,6 +384,15 @@ export const api = {
   },
   library: () => req<LibraryPayload>("/api/library"),
 
+  /* 极空间 */
+  nasStatus: () =>
+    req<{ configured: boolean; url: string | null; username: string | null }>("/api/nas/status"),
+  nasTest: (path: string) =>
+    postJson<{ ok: boolean; count?: number; dirs?: number; sample?: string[]; error?: string }>(
+      "/api/nas/test",
+      { path }
+    ),
+
   /* 定级测评 / 能力画像 */
   placementItems: () =>
     req<{

@@ -16,6 +16,19 @@ export default function SettingsView() {
   const [importing, setImporting] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
+  // 极空间
+  const [nas, setNas] = useState<{ configured: boolean; url: string | null; username: string | null } | null>(null);
+  const [nasPath, setNasPath] = useState("/");
+  const [nasMsg, setNasMsg] = useState<string | null>(null);
+  const [nasBusy, setNasBusy] = useState(false);
+
+  useEffect(() => {
+    api
+      .nasStatus()
+      .then(setNas)
+      .catch(() => undefined);
+  }, []);
+
   useEffect(() => {
     api
       .today()
@@ -37,6 +50,38 @@ export default function SettingsView() {
       setMsg("已保存");
     } catch (e) {
       setError((e as Error).message);
+    }
+  }
+
+  async function testNas() {
+    setNasBusy(true);
+    setNasMsg(null);
+    try {
+      const r = await api.nasTest(nasPath);
+      if (r.ok) {
+        setNasMsg(
+          "连接成功：" + r.count + " 项（" + r.dirs + " 个目录）" + (r.sample?.length ? "\n" + r.sample.join("\n") : "")
+        );
+      } else {
+        setNasMsg("失败：" + (r.error ?? "未知"));
+      }
+    } catch (e) {
+      setNasMsg("失败：" + (e as Error).message);
+    } finally {
+      setNasBusy(false);
+    }
+  }
+
+  async function addNasRoot() {
+    setNasBusy(true);
+    setNasMsg(null);
+    try {
+      const row = await api.addRoot({ path: nasPath, kind: "webdav", name: "极空间 " + nasPath });
+      setNasMsg("已添加资源根：" + row.name + "，去资料库点「扫描」即可索引");
+    } catch (e) {
+      setNasMsg("失败：" + (e as Error).message);
+    } finally {
+      setNasBusy(false);
     }
   }
 
@@ -176,6 +221,45 @@ export default function SettingsView() {
             在旧版单文件页面里点「设置备份 → 导出」，把下载的 JSON 选进来即可
           </span>
         </div>
+      </section>
+
+      <section className="vault-block">
+        <h2 className="sec-title">极空间 NAS（WebDAV）</h2>
+
+        {!nas && <p className="saved-hint">读取配置中…</p>}
+
+        {nas && !nas.configured && (
+          <>
+            <p className="saved-hint" style={{ marginTop: -4 }}>
+              还没有配置。在 <code>data/nas.json</code> 里填好极空间的 WebDAV 地址和账号密码，然后重启服务。
+            </p>
+            <pre className="code-block">{'{\n  "url": "http://NAS_IP:5005",\n  "username": "你的账号",\n  "password": "你的密码"\n}'}</pre>
+          </>
+        )}
+
+        {nas && nas.configured && (
+          <>
+            <p className="saved-hint" style={{ marginTop: -4 }}>
+              已连接 <b>{nas.url}</b>（账号 {nas.username}）
+            </p>
+            <div className="row">
+              <input
+                className="search"
+                style={{ marginBottom: 0, flex: 1 }}
+                placeholder="要访问的远程路径，例如 / 或 /RAZ"
+                value={nasPath}
+                onChange={(e) => setNasPath(e.target.value)}
+              />
+              <button className="btn" disabled={nasBusy} onClick={() => void testNas()}>
+                测试连接
+              </button>
+              <button className="btn primary" disabled={nasBusy} onClick={() => void addNasRoot()}>
+                添加为资源目录
+              </button>
+            </div>
+            {nasMsg && <pre className="code-block" style={{ marginTop: 10 }}>{nasMsg}</pre>}
+          </>
+        )}
       </section>
 
       <section className="vault-block">

@@ -4,13 +4,15 @@ import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { classify } from "../shared/classify.ts";
 import { joinInsideRoot } from "../shared/paths.ts";
+import { WebDavClient } from "./webdav.ts";
+import type { NasConfig } from "./webdav.ts";
 
 /** 遍历时跳过的目录：系统目录 + 版本库 + 包目录 */
 const SKIP_DIRS = new Set([
   "node_modules",
   ".git",
   ".svn",
-  "@eaDir", // 群晖缩略图
+  "@eaDir",
   "#recycle",
   "$RECYCLE.BIN",
   "System Volume Information",
@@ -60,17 +62,43 @@ export function listRoots(db: DatabaseSync): RootRow[] {
     .all() as unknown as RootRow[];
 }
 
-export function addRoot(
+function isJunkFile(name: string): boolean {
+  const lower = name.toLowerCase();
+  if (SKIP_FILES.has(lower)) return true;
+  if (lower.endsWith(".kes")) return true; // 点读笔文件不收录
+  if (lower.endsWith(".baiduyun.uploading.cfg")) return true;
+  if (lower.endsWith(".cfg") && lower.includes(".baiduyun.")) return true;
+  return false;
+}
+
+export async function addRoot(
   db: DatabaseSync,
-  input: { name?: string; path: string; kind?: string }
-): RootRow {
+  input: { name?: string; path: string; kind?: string },
+  nas?: NasConfig | null
+): Promise<RootRow> {
+  const kind = input.kind === "nas" || input.kind === "webdav" || input.kind === "docker" ? input.kind : "local";
+
+  if (kind === "webdav") {
+    if (!nas) throw new Error("NAS_NOT_CONFIGURED");
+    const client = new WebDavClient(nas);
+    const remote = "/" + String(input.path || "/").replace(/^\/+/, "");
+    const entries = await client.propfind(remote, 0);
+    void entries; // 能列出来就说明认证和路径都没问题
+    const id = "root_" + createHash("sha1").update("webdav://" + nas.url + remote).digest("hex").slice(0, 12);
+    const name = (input.name ?? (remote === "/" ? "极空间" : path.posix.basename(remote))).slice(0, 60);
+    db.prepare(
+      `INSERT INTO resource_roots (id, name, path, kind) VALUES (?, ?, ?, 'webdav')
+       ON CONFLICT(id) DO UPDATE SET name = excluded.name, enabled = 1`
+    ).run(id, name, remote);
+    return db.prepare("SELECT * FROM resource_roots WHERE id = ?").get(id) as unknown as RootRow;
+  }
+
   const abs = path.resolve(input.path);
   if (!fs.existsSync(abs)) throw new Error("PATH_NOT_FOUND");
   if (!fs.statSync(abs).isDirectory()) throw new Error("NOT_A_DIRECTORY");
 
   const id = "root_" + createHash("sha1").update(abs).digest("hex").slice(0, 12);
   const name = (input.name ?? path.basename(abs) ?? abs).slice(0, 60);
-  const kind = input.kind === "nas" || input.kind === "docker" ? input.kind : "local";
 
   db.prepare(
     `INSERT INTO resource_roots (id, name, path, kind) VALUES (?, ?, ?, ?)
@@ -97,19 +125,25 @@ export interface ScanResult {
   error?: string;
 }
 
-function walk(root: string, onFile: (rel: string, abs: string) => void): { seen: number } {
-  let seen = 0;
+interface ScannedFile {
+  rel: string;
+  size: number;
+  mtime: number;
+}
+
+function walkLocal(root: string): ScannedFile[] {
+  const out: ScannedFile[] = [];
 
   const visit = (dir: string, relDir: string, depth: number): void => {
-    if (seen >= MAX_FILES || depth > MAX_DEPTH) return;
+    if (out.length >= MAX_FILES || depth > MAX_DEPTH) return;
     let ents: fs.Dirent[];
     try {
       ents = fs.readdirSync(dir, { withFileTypes: true });
     } catch {
-      return; // 权限不足 / 目录消失
+      return;
     }
     for (const e of ents) {
-      if (seen >= MAX_FILES) return;
+      if (out.length >= MAX_FILES) return;
       if (e.name.startsWith(".")) continue;
 
       const abs = path.join(dir, e.name);
@@ -119,21 +153,50 @@ function walk(root: string, onFile: (rel: string, abs: string) => void): { seen:
         if (SKIP_DIRS.has(e.name)) continue;
         visit(abs, rel, depth + 1);
       } else if (e.isFile()) {
-        if (SKIP_FILES.has(e.name.toLowerCase())) continue;
-        // 点读笔文件不收录
-        if (e.name.toLowerCase().endsWith(".kes")) continue;
-        seen++;
-        onFile(rel, abs);
+        if (isJunkFile(e.name)) continue;
+        let size = 0;
+        let mtime = 0;
+        try {
+          const st = fs.statSync(abs);
+          size = st.size;
+          mtime = Math.floor(st.mtimeMs);
+        } catch {
+          continue;
+        }
+        out.push({ rel, size, mtime });
       }
     }
   };
 
   visit(root, "", 0);
-  return { seen };
+  return out;
 }
 
-/** 扫描一个资源根：全量重建该根的索引（文件量级在几万内，全量最不容易出错） */
-export function scanRoot(db: DatabaseSync, rootId: string): ScanResult {
+async function walkWebdav(remoteRoot: string, nas: NasConfig): Promise<ScannedFile[]> {
+  const client = new WebDavClient(nas);
+  const entries = await client.walk(remoteRoot, MAX_FILES, MAX_DEPTH);
+  const base = remoteRoot.replace(/\/+$/, "") || "/";
+
+  const out: ScannedFile[] = [];
+  for (const e of entries) {
+    if (e.isDir) continue;
+    const name = e.path.split("/").pop() ?? "";
+    if (isJunkFile(name)) continue;
+    let rel = e.path;
+    if (rel.startsWith(base)) rel = rel.slice(base.length);
+    rel = rel.replace(/^\/+/, "");
+    if (!rel) continue;
+    out.push({ rel, size: e.size, mtime: e.mtime ?? 0 });
+  }
+  return out;
+}
+
+/** 扫描一个资源根：全量重建该根的索引 */
+export async function scanRoot(
+  db: DatabaseSync,
+  rootId: string,
+  nas?: NasConfig | null
+): Promise<ScanResult> {
   const root = db.prepare("SELECT * FROM resource_roots WHERE id = ?").get(rootId) as
     | RootRow
     | undefined;
@@ -148,45 +211,28 @@ export function scanRoot(db: DatabaseSync, rootId: string): ScanResult {
     skipped: 0,
   };
 
-  if (!fs.existsSync(root.path)) {
-    result.error = "路径不存在（NAS 未挂载？）";
-    return result;
+  let files: ScannedFile[] = [];
+
+  if (root.kind === "webdav") {
+    if (!nas) {
+      result.error = "没有配置 data/nas.json";
+      return result;
+    }
+    try {
+      files = await walkWebdav(root.path, nas);
+    } catch (e) {
+      result.error = (e as Error).message;
+      return result;
+    }
+  } else {
+    if (!fs.existsSync(root.path)) {
+      result.error = "路径不存在（NAS 未挂载？）";
+      return result;
+    }
+    files = walkLocal(root.path);
   }
 
-  const rows: Array<{
-    id: string;
-    rel: string;
-    name: string;
-    ext: string;
-    kind: string;
-    cat: string;
-    level: string;
-    size: number;
-    mtime: number;
-  }> = [];
-
-  walk(root.path, (rel, abs) => {
-    let size = 0;
-    let mtime = 0;
-    try {
-      const st = fs.statSync(abs);
-      size = st.size;
-      mtime = Math.floor(st.mtimeMs);
-    } catch {
-      result.skipped++;
-      return;
-    }
-
-    const base = rel.split("/").pop() ?? rel;
-    const dot = base.lastIndexOf(".");
-    const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
-    const name = dot > 0 ? base.slice(0, dot) : base;
-    const { kind, cat, level } = classify(rel);
-
-    rows.push({ id: stableResourceId(rootId, rel), rel, name, ext, kind, cat, level, size, mtime });
-  });
-
-  result.scanned = rows.length;
+  result.scanned = files.length;
 
   const before = Number(
     (db.prepare("SELECT COUNT(*) AS n FROM resources WHERE root_id = ?").get(rootId) as { n: number }).n
@@ -199,30 +245,47 @@ export function scanRoot(db: DatabaseSync, rootId: string): ScanResult {
       `INSERT INTO resources (id, root_id, rel_path, name, ext, kind, cat, level, size_bytes, mtime)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
-    for (const r of rows) {
-      ins.run(r.id, rootId, r.rel, r.name, r.ext, r.kind, r.cat, r.level || null, r.size, r.mtime);
+    for (const f of files) {
+      const base = f.rel.split("/").pop() ?? f.rel;
+      const dot = base.lastIndexOf(".");
+      const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
+      const name = dot > 0 ? base.slice(0, dot) : base;
+      const { kind, cat, level } = classify(f.rel);
+      ins.run(
+        stableResourceId(rootId, f.rel),
+        rootId,
+        f.rel,
+        name,
+        ext,
+        kind,
+        cat,
+        level || null,
+        f.size,
+        f.mtime
+      );
     }
     db.prepare(
       "UPDATE resource_roots SET last_scan_at = datetime('now','localtime'), file_count = ? WHERE id = ?"
-    ).run(rows.length, rootId);
+    ).run(files.length, rootId);
     db.exec("COMMIT");
   } catch (e) {
     db.exec("ROLLBACK");
     throw e;
   }
 
-  result.added = Math.max(0, rows.length - before);
-  result.removed = Math.max(0, before - rows.length);
+  result.added = Math.max(0, files.length - before);
+  result.removed = Math.max(0, before - files.length);
   return result;
 }
 
-export function scanAllRoots(db: DatabaseSync): ScanResult[] {
+export async function scanAllRoots(db: DatabaseSync, nas?: NasConfig | null): Promise<ScanResult[]> {
   const roots = listRoots(db).filter((r) => r.enabled);
-  return roots.map((r) => {
+  const out: ScanResult[] = [];
+  for (const r of roots) {
     try {
-      return scanRoot(db, r.id);
+      out.push(await scanRoot(db, r.id, nas));
     } catch (e) {
-      return {
+      out.push({
         rootId: r.id,
         rootName: r.name,
         scanned: 0,
@@ -230,9 +293,10 @@ export function scanAllRoots(db: DatabaseSync): ScanResult[] {
         removed: 0,
         skipped: 0,
         error: (e as Error).message,
-      };
+      });
     }
-  });
+  }
+  return out;
 }
 
 /* ---------------- 查询 ---------------- */
@@ -299,7 +363,7 @@ export interface ResourceStats {
   byKind: Array<{ id: string; n: number; bytes: number }>;
   byCat: Array<{ id: string; n: number; bytes: number }>;
   byLevel: Array<{ id: string; n: number }>;
-  roots: Array<{ id: string; name: string; path: string; files: number; last_scan_at: string | null }>;
+  roots: Array<{ id: string; name: string; path: string; kind: string; files: number; last_scan_at: string | null }>;
 }
 
 export function resourceStats(db: DatabaseSync): ResourceStats {
@@ -320,27 +384,37 @@ export function resourceStats(db: DatabaseSync): ResourceStats {
     .all() as Array<{ id: string; n: number }>;
 
   const roots = db
-    .prepare("SELECT id, name, path, file_count AS files, last_scan_at FROM resource_roots ORDER BY created_at")
-    .all() as Array<{ id: string; name: string; path: string; files: number; last_scan_at: string | null }>;
+    .prepare(
+      "SELECT id, name, path, kind, file_count AS files, last_scan_at FROM resource_roots ORDER BY created_at"
+    )
+    .all() as Array<{ id: string; name: string; path: string; kind: string; files: number; last_scan_at: string | null }>;
 
   return { total, byKind, byCat, byLevel, roots };
 }
 
-/** 取一个资源对应的磁盘绝对路径（用于前端直接播放/打开） */
-export function resolveResourceFile(
-  db: DatabaseSync,
-  resourceId: string
-): { absPath: string; name: string; ext: string; mime: string } | null {
+/** 定位资源对应的文件来源：本地路径 or NAS 远程路径 */
+export type ResolvedResource =
+  | { source: "local"; absPath: string; name: string }
+  | { source: "webdav"; remotePath: string; name: string };
+
+export function resolveResourceFile(db: DatabaseSync, resourceId: string): ResolvedResource | null {
   const row = db
     .prepare(
-      `SELECT r.rel_path, r.name, r.ext, ro.path AS root_path
+      `SELECT r.rel_path, r.name, r.ext, ro.path AS root_path, ro.kind AS root_kind
          FROM resources r JOIN resource_roots ro ON ro.id = r.root_id
         WHERE r.id = ?`
     )
     .get(resourceId) as
-    | { rel_path: string; name: string; ext: string; root_path: string }
+    | { rel_path: string; name: string; ext: string; root_path: string; root_kind: string }
     | undefined;
   if (!row) return null;
+
+  const fileName = row.name + (row.ext ? "." + row.ext : "");
+
+  if (row.root_kind === "webdav") {
+    const base = row.root_path.replace(/\/+$/, "");
+    return { source: "webdav", remotePath: base + "/" + row.rel_path, name: fileName };
+  }
 
   let abs: string;
   try {
@@ -349,11 +423,5 @@ export function resolveResourceFile(
     return null;
   }
   if (!fs.existsSync(abs)) return null;
-
-  return {
-    absPath: abs,
-    name: row.name + (row.ext ? "." + row.ext : ""),
-    ext: row.ext,
-    mime: "",
-  };
+  return { source: "local", absPath: abs, name: fileName };
 }

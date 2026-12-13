@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { openDb } from "./db.ts";
 import { createApp } from "./app.ts";
+import { loadNasConfig } from "./webdav.ts";
 
 const here = import.meta.dirname;
 const root = path.resolve(here, "../..");
@@ -46,9 +47,11 @@ function resolveMediaRoot(): string {
 
 const MEDIA_ROOT = resolveMediaRoot();
 
+const nas = loadNasConfig(DATA_DIR);
+
 const webDist = fs.existsSync(path.join(WEB_DIST, "index.html")) ? WEB_DIST : null;
 
-const server = createApp({ db, mediaRoot: MEDIA_ROOT, dataDir: DATA_DIR, webDist, password: PASSWORD });
+const server = createApp({ db, mediaRoot: MEDIA_ROOT, dataDir: DATA_DIR, webDist, password: PASSWORD, nas: nas.config });
 
 server.listen(PORT, () => {
   console.log("");
@@ -59,6 +62,7 @@ server.listen(PORT, () => {
   console.log("  素材    " + MEDIA_ROOT);
   console.log("  前端    " + (webDist ? webDist : "未构建（先跑 npm run build）"));
   console.log("  鉴权    " + (PASSWORD ? "已开启" : "未开启"));
+  console.log("  极空间  " + (nas.config ? nas.config.url + "（已配置）" : nas.error ?? "未配置"));
   console.log("");
 });
 

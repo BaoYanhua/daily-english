@@ -15,6 +15,8 @@ import { importV1 } from "./importV1.ts";
 import { buildCoverage } from "./coverage.ts";
 import { buildMaterials } from "./materials.ts";
 import { buildLibrary } from "./library.ts";
+import { WebDavClient } from "./webdav.ts";
+import type { NasConfig } from "./webdav.ts";
 import { PLACEMENT_ITEMS, scorePlacement, saveAssessment, latestAssessment, buildAbility, buildLevelPath } from "./placement.ts";
 import { getGoals, setGoals, buildWeeklyReport } from "./report.ts";
 import {
@@ -57,6 +59,8 @@ export interface AppOptions {
   webDist?: string | null;
   /** 设置了就要求请求头 x-app-password 匹配 */
   password?: string | null;
+  /** 极空间 WebDAV 配置（data/nas.json） */
+  nas?: NasConfig | null;
 }
 
 function sendJson(res: http.ServerResponse, status: number, body: unknown): void {
@@ -128,7 +132,7 @@ function serveStatic(
 }
 
 export function createApp(opts: AppOptions): http.Server {
-  const { db, mediaRoot, dataDir, webDist, password } = opts;
+  const { db, mediaRoot, dataDir, webDist, password, nas } = opts;
 
   return http.createServer(async (req, res) => {
     try {
@@ -295,11 +299,11 @@ export function createApp(opts: AppOptions): http.Server {
       if (p === "/api/roots" && method === "POST") {
         const body = await readJson(req);
         try {
-          const row = addRoot(db, {
+          const row = await addRoot(db, {
             name: body.name ? String(body.name) : undefined,
             path: String(body.path ?? ""),
             kind: body.kind ? String(body.kind) : undefined,
-          });
+          }, nas);
           return sendJson(res, 201, row);
         } catch (e) {
           const msg = (e as Error).message;
@@ -317,14 +321,14 @@ export function createApp(opts: AppOptions): http.Server {
       const mRootScan = /^\/api\/roots\/([^/]+)\/scan$/.exec(p);
       if (mRootScan && method === "POST") {
         try {
-          return sendJson(res, 200, scanRoot(db, decodeURIComponent(mRootScan[1])));
+          return sendJson(res, 200, await scanRoot(db, decodeURIComponent(mRootScan[1]), nas));
         } catch (e) {
           return sendJson(res, 404, { error: (e as Error).message });
         }
       }
 
       if (p === "/api/scan" && method === "POST") {
-        return sendJson(res, 200, { results: scanAllRoots(db) });
+        return sendJson(res, 200, { results: await scanAllRoots(db, nas) });
       }
 
       if (p === "/api/resources" && method === "GET") {
@@ -348,7 +352,37 @@ export function createApp(opts: AppOptions): http.Server {
       if (mResFile && (method === "GET" || method === "HEAD")) {
         const file = resolveResourceFile(db, decodeURIComponent(mResFile[1]));
         if (!file) return sendJson(res, 404, { error: "resource not found" });
-        return streamFile(req, res, file.absPath, mimeOf(file.absPath));
+
+        if (file.source === "local") {
+          return streamFile(req, res, file.absPath, mimeOf(file.absPath));
+        }
+
+        // NAS 远程文件：透传 Range，边下边发
+        if (!nas) return sendJson(res, 503, { error: "NAS 未配置" });
+        try {
+          const client = new WebDavClient(nas);
+          const upstream = await client.get(file.remotePath, String(req.headers.range ?? "") || undefined);
+          const headers: Record<string, string> = {
+            "Content-Type": mimeOf(file.name),
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "private, max-age=3600",
+          };
+          for (const h of ["content-length", "content-range", "last-modified", "etag"]) {
+            const v = upstream.headers[h];
+            if (v) headers[h] = String(v);
+          }
+          res.writeHead(upstream.statusCode ?? 200, headers);
+          if (method === "HEAD") {
+            upstream.resume();
+            res.end();
+            return;
+          }
+          upstream.pipe(res);
+          upstream.on("error", () => res.destroy());
+          return;
+        } catch (e) {
+          return sendJson(res, 502, { error: "从极空间读取失败：" + (e as Error).message });
+        }
       }
 
       /* ---------------- 书架（实体书 / 任意书） ---------------- */
@@ -643,6 +677,35 @@ export function createApp(opts: AppOptions): http.Server {
           return sendJson(res, 400, { error: "unknown kind" });
         }
       }
+      /* ---------------- 极空间 ---------------- */
+
+      if (p === "/api/nas/status" && method === "GET") {
+        return sendJson(res, 200, {
+          configured: !!nas,
+          url: nas ? nas.url : null,
+          username: nas ? nas.username.replace(/.(?=.{2})/g, "*") : null,
+        });
+      }
+
+      if (p === "/api/nas/test" && method === "POST") {
+        if (!nas) return sendJson(res, 400, { error: "没有配置 data/nas.json" });
+        const body = await readJson(req);
+        const remote = "/" + String(body.path ?? "/").replace(/^\/+/, "");
+        try {
+          const client = new WebDavClient(nas);
+          const entries = await client.propfind(remote, 1);
+          return sendJson(res, 200, {
+            ok: true,
+            path: remote,
+            count: entries.length,
+            dirs: entries.filter((e) => e.isDir).length,
+            sample: entries.slice(0, 15).map((e) => (e.isDir ? "[D] " : "[F] ") + e.name),
+          });
+        } catch (e) {
+          return sendJson(res, 502, { ok: false, error: (e as Error).message });
+        }
+      }
+
       /* ---------------- 今日任务台 ---------------- */
 
       if (p === "/api/today" && method === "GET") {
