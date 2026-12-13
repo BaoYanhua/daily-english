@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, getPassword, setPassword } from "./api.ts";
-import type { ShelfPayload, TodayPayload } from "./api.ts";
+import type { BooksPayload, TodayPayload } from "./api.ts";
 import HomeView from "./views/HomeView.tsx";
 import ShelfView from "./views/ShelfView.tsx";
 import VaultView from "./views/VaultView.tsx";
@@ -56,7 +56,7 @@ export default function App() {
   }, []);
 
   const [today, setToday] = useState<TodayPayload | null>(null);
-  const [shelf, setShelf] = useState<ShelfPayload | null>(null);
+  const [books, setBooks] = useState<BooksPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pw, setPw] = useState(getPassword());
@@ -76,7 +76,7 @@ export default function App() {
 
   const loadShelf = useCallback(async () => {
     try {
-      setShelf(await api.shelf());
+      setBooks(await api.books());
     } catch {
       /* 侧边栏统计拿不到不影响主流程 */
     }
@@ -157,7 +157,7 @@ export default function App() {
             <div className="kid-stats">
               <span title="连续打卡">🔥 {stats?.streak ?? 0} 天</span>
               <span title="累计星星">⭐ {stats?.starsTotal ?? 0}</span>
-              <span title="书架书本">📚 {shelf?.totals.items ?? 0}</span>
+              <span title="书架书本">📚 {books?.books.length ?? 0}</span>
             </div>
           </div>
         )}

@@ -225,12 +225,9 @@ export default function HomeView({
         <div className="empty">
           <div style={{ fontSize: 15, color: "var(--ink)", marginBottom: 10 }}>素材库里还没有内容</div>
           <div>
-            把 PDF / MP3 / MP4 放进 <code>media/</code> 目录，然后运行
+            去左侧「资料库」添加你的素材目录并扫描，或者把文件放进 <code>media/</code> 后运行 <code>npm run scan</code>
           </div>
-          <div style={{ margin: "10px 0" }}>
-            <code>npm run scan</code>
-          </div>
-          <div style={{ fontSize: 12 }}>扫完后刷新这个页面，任务卡会自动分配今天要读的书</div>
+          <div style={{ fontSize: 12, marginTop: 8 }}>有素材后，任务卡会自动分配今天要读的书</div>
         </div>
       )}
 
