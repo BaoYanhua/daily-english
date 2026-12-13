@@ -10,7 +10,7 @@ import { saveRecording, resolveRecording, listRecordings } from "./recordings.ts
 import { buildToday, setTaskDone, autoTick, dateKey } from "../shared/compute.ts";
 import { SESSION_TO_TASK, isActiveTask } from "../shared/tasks.ts";
 import { buildShelf } from "./shelf.ts";
-import { buildWeek } from "./stats.ts";
+import { buildWeek, buildCalendar } from "./stats.ts";
 import { importV1 } from "./importV1.ts";
 import {
   buildShelfBooks,
@@ -452,6 +452,7 @@ export function createApp(opts: AppOptions): http.Server {
         const child = ensureChild(db, body.childId as string | undefined);
         try {
           setPhonicsWord(db, child.id, String(body.word ?? ""), body.known !== false);
+          if (body.known !== false) autoTick(db, child.id, "phonics");
           return sendJson(res, 200, { ok: true });
         } catch (e) {
           return sendJson(res, 400, { error: (e as Error).message });
@@ -468,6 +469,7 @@ export function createApp(opts: AppOptions): http.Server {
         const child = ensureChild(db, body.childId as string | undefined);
         try {
           setSightWord(db, child.id, String(body.word ?? ""), body.known !== false);
+          if (body.known !== false) autoTick(db, child.id, "sight");
           return sendJson(res, 200, buildSight(db, child.id));
         } catch (e) {
           return sendJson(res, 400, { error: (e as Error).message });
@@ -518,6 +520,16 @@ export function createApp(opts: AppOptions): http.Server {
         }
       }
 
+      if (p === "/api/stats/calendar" && method === "GET") {
+        const child = ensureChild(db, url.searchParams.get("childId"));
+        const now = new Date();
+        const year = Number(url.searchParams.get("year") ?? now.getFullYear());
+        const month = Number(url.searchParams.get("month") ?? now.getMonth() + 1);
+        if (!Number.isFinite(year) || month < 1 || month > 12) {
+          return sendJson(res, 400, { error: "bad year/month" });
+        }
+        return sendJson(res, 200, buildCalendar(db, child.id, year, month));
+      }
       /* ---------------- 今日任务台 ---------------- */
 
       if (p === "/api/today" && method === "GET") {

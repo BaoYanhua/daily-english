@@ -79,3 +79,64 @@ export function buildWeek(db: DatabaseSync, childId: string, days = 7): WeekStat
 
   return { days: list, totals, streak: streak(db, childId, today), bestDay };
 }
+
+/* ---------------- 日历热力图 ---------------- */
+
+export interface CalendarDay {
+  date: string;
+  done: number;
+  stars: number;
+  minutes: number;
+}
+
+export interface CalendarPayload {
+  year: number;
+  month: number; // 1-12
+  days: CalendarDay[];
+  totals: { doneTasks: number; stars: number; minutes: number; activeDays: number };
+  /** 当月 1 号是星期几（0=周日），前端用来补空格 */
+  firstWeekday: number;
+}
+
+export function buildCalendar(db: DatabaseSync, childId: string, year: number, month: number): CalendarPayload {
+  const mm = String(month).padStart(2, "0");
+  const prefix = year + "-" + mm + "-";
+  const lastDay = new Date(year, month, 0).getDate();
+
+  const taskRows = db
+    .prepare(
+      `SELECT date, COUNT(*) AS c FROM day_tasks
+        WHERE child_id = ? AND done = 1 AND date LIKE ? GROUP BY date`
+    )
+    .all(childId, prefix + "%") as Array<{ date: string; c: number }>;
+
+  const minuteRows = db
+    .prepare(
+      `SELECT substr(started_at,1,10) AS d, SUM(minutes) AS m FROM sessions
+        WHERE child_id = ? AND substr(started_at,1,7) = ? GROUP BY d`
+    )
+    .all(childId, year + "-" + mm) as Array<{ d: string; m: number }>;
+
+  const doneMap = new Map(taskRows.map((r) => [r.date, Number(r.c)]));
+  const minMap = new Map(minuteRows.map((r) => [r.d, Number(r.m)]));
+
+  const days: CalendarDay[] = [];
+  for (let i = 1; i <= lastDay; i++) {
+    const date = prefix + String(i).padStart(2, "0");
+    days.push({
+      date,
+      done: doneMap.get(date) ?? 0,
+      stars: starsForDate(db, childId, date),
+      minutes: minMap.get(date) ?? 0,
+    });
+  }
+
+  const totals = {
+    doneTasks: days.reduce((s, d) => s + d.done, 0),
+    stars: days.reduce((s, d) => s + d.stars, 0),
+    minutes: days.reduce((s, d) => s + d.minutes, 0),
+    activeDays: days.filter((d) => d.done > 0).length,
+  };
+
+  return { year, month, days, totals, firstWeekday: new Date(year, month - 1, 1).getDay() };
+}

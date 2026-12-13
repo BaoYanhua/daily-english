@@ -1,4 +1,6 @@
-import type { TodayPayload, TodayTask } from "../api.ts";
+import { useEffect, useRef, useState } from "react";
+import { api } from "../api.ts";
+import type { BookRow, TodayPayload, TodayTask } from "../api.ts";
 
 interface Props {
   today: TodayPayload | null;
@@ -7,9 +9,13 @@ interface Props {
   onOpenItem: (itemId: string) => void;
   onBrowse: () => void;
   onGrowth: () => void;
+  onOpenBooks: () => void;
+  onOpenMap: () => void;
   onToggle: (taskId: string, done: boolean) => void;
   onRetry: () => void;
 }
+
+const MANUAL_TASKS = new Set(["phonics", "sight"]);
 
 function TaskCard({
   task,
@@ -20,8 +26,9 @@ function TaskCard({
   onOpen: () => void;
   onToggle: () => void;
 }) {
+  const manual = MANUAL_TASKS.has(task.id);
   const hasTarget = !!task.target;
-  const canClick = hasTarget || task.id === "phonics";
+  const canClick = hasTarget || manual;
 
   return (
     <div
@@ -52,11 +59,9 @@ function TaskCard({
         {task.target ? (
           <>
             {task.target.title}
-            {task.levelFallback && task.target.level ? (
-              <span className="badge">{task.target.level}</span>
-            ) : null}
+            {task.levelFallback && task.target.level ? <span className="badge">{task.target.level}</span> : null}
           </>
-        ) : task.id === "phonics" ? (
+        ) : manual ? (
           "点一下即算完成"
         ) : (
           "素材库里还没有对应的内容"
@@ -88,6 +93,35 @@ function TaskCard({
   );
 }
 
+/** 全部完成时撒花：纯 CSS 动画，不引库 */
+function Confetti() {
+  const items = useRef(
+    Array.from({ length: 24 }).map(() => ({
+      left: Math.random() * 100,
+      delay: Math.random() * 0.9,
+      dur: 1.6 + Math.random() * 1.2,
+      emoji: ["🎉", "⭐", "✨", "🌈", "🎊"][Math.floor(Math.random() * 5)],
+    }))
+  );
+
+  return (
+    <div className="confetti" aria-hidden>
+      {items.current.map((c, i) => (
+        <span
+          key={i}
+          style={{
+            left: c.left + "%",
+            animationDelay: c.delay + "s",
+            animationDuration: c.dur + "s",
+          }}
+        >
+          {c.emoji}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export default function HomeView({
   today,
   loading,
@@ -95,12 +129,34 @@ export default function HomeView({
   onOpenItem,
   onBrowse,
   onGrowth,
+  onOpenBooks,
+  onOpenMap,
   onToggle,
   onRetry,
 }: Props) {
-  if (loading && !today) {
-    return <div className="empty">正在准备今天的任务…</div>;
-  }
+  const [suggest, setSuggest] = useState<BookRow[]>([]);
+  const [celebrate, setCelebrate] = useState(false);
+  const wasAllDone = useRef(false);
+
+  useEffect(() => {
+    api
+      .books()
+      .then((d) => setSuggest(d.suggest))
+      .catch(() => undefined);
+  }, [today]);
+
+  useEffect(() => {
+    if (today?.stats.allDone && !wasAllDone.current) {
+      setCelebrate(true);
+      const t = window.setTimeout(() => setCelebrate(false), 3200);
+      wasAllDone.current = true;
+      return () => window.clearTimeout(t);
+    }
+    if (!today?.stats.allDone) wasAllDone.current = false;
+    return undefined;
+  }, [today?.stats.allDone]);
+
+  if (loading && !today) return <div className="empty">正在准备今天的任务…</div>;
 
   if (error && !today) {
     return (
@@ -123,6 +179,8 @@ export default function HomeView({
 
   return (
     <>
+      {celebrate && <Confetti />}
+
       <div className="topbar">
         <h1>今天做什么 · {child.name}</h1>
         <span className="spacer" />
@@ -165,18 +223,14 @@ export default function HomeView({
 
       {!hasMedia && (
         <div className="empty">
-          <div style={{ fontSize: 15, color: "var(--ink)", marginBottom: 10 }}>
-            素材库里还没有内容
-          </div>
+          <div style={{ fontSize: 15, color: "var(--ink)", marginBottom: 10 }}>素材库里还没有内容</div>
           <div>
             把 PDF / MP3 / MP4 放进 <code>media/</code> 目录，然后运行
           </div>
           <div style={{ margin: "10px 0" }}>
             <code>npm run scan</code>
           </div>
-          <div style={{ fontSize: 12 }}>
-            扫完后刷新这个页面，任务卡会自动分配今天要读的书
-          </div>
+          <div style={{ fontSize: 12 }}>扫完后刷新这个页面，任务卡会自动分配今天要读的书</div>
         </div>
       )}
 
@@ -191,6 +245,37 @@ export default function HomeView({
         ))}
       </div>
 
+      {suggest.length > 0 && (
+        <section style={{ marginTop: 22 }}>
+          <h2 className="sec-title">
+            今天推荐读
+            <span className="saved-hint" style={{ fontWeight: 400 }}>
+              {suggest[0].daysOverdue > 0 ? "到期复习优先" : "还没读过的书"}
+            </span>
+          </h2>
+          <ul className="book-list">
+            {suggest.map((b) => (
+              <li key={b.id} className={"book " + b.status}>
+                <div className="book-main">
+                  <div className="book-title">
+                    <b>{b.title}</b>
+                    {b.level && <span className="tag lv">{b.level}</span>}
+                    {b.daysOverdue > 0 && <span className="overdue">逾期 {b.daysOverdue} 天</span>}
+                  </div>
+                  <div className="book-meta">
+                    <span>读 {b.readCount} 遍</span>
+                    {b.nextReview && <span>下次 {b.nextReview}</span>}
+                  </div>
+                </div>
+                <button className="btn primary" onClick={onOpenBooks}>
+                  去书架
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="row" style={{ marginTop: 18 }}>
         <button className="btn" onClick={onBrowse}>
           打开书架
@@ -198,7 +283,10 @@ export default function HomeView({
         <button className="btn" onClick={onGrowth}>
           看看成长
         </button>
-        <span className="saved-hint">每天 5 项，做完大约 15–20 分钟</span>
+        <button className="btn" onClick={onOpenMap}>
+          去练高频词
+        </button>
+        <span className="saved-hint">每天 6 项，做完大约 20 分钟</span>
       </div>
     </>
   );

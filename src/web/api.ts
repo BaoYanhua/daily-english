@@ -190,6 +190,14 @@ export interface WeekStats {
   bestDay: DayStat | null;
 }
 
+export interface CalendarPayload {
+  year: number;
+  month: number;
+  days: DayStat[];
+  totals: { doneTasks: number; stars: number; minutes: number; activeDays: number };
+  firstWeekday: number;
+}
+
 const PW_KEY = "els.password";
 
 export function getPassword(): string {
@@ -224,6 +232,8 @@ export const api = {
   today: () => req<TodayPayload>("/api/today"),
   shelf: () => req<ShelfPayload>("/api/shelf"),
   week: (days = 7) => req<WeekStats>("/api/stats/week?days=" + days),
+  calendar: (year: number, month: number) =>
+    req<CalendarPayload>("/api/stats/calendar?year=" + year + "&month=" + month),
 
   /* 资源管理 */
   roots: () => req<RootRow[]>("/api/roots"),

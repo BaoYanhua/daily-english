@@ -51,8 +51,10 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
-export default function MapView() {
-  const [tab, setTab] = useState<TabId>("raz");
+export default function MapView({ initialTab }: { initialTab?: string }) {
+  const [tab, setTab] = useState<TabId>(
+    (TABS.find((t) => t.id === initialTab)?.id ?? "raz") as TabId
+  );
 
   return (
     <>

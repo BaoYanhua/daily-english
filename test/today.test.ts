@@ -17,6 +17,7 @@ import {
 } from "../src/shared/compute.ts";
 import { bandOf, levelDistance } from "../src/shared/levels.ts";
 import { TASK_DEFS } from "../src/shared/tasks.ts";
+import { buildCalendar } from "../src/server/stats.ts";
 
 function makeEnv(): { root: string; db: DatabaseSync; close: () => void } {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "els-today-"));
@@ -242,6 +243,38 @@ test("连击：一次都没做过是 0", () => {
   try {
     const child = ensureChild(env.db);
     assert.equal(streak(env.db, child.id), 0);
+  } finally {
+    env.close();
+  }
+});
+
+test("日历：返回整月天数与汇总", () => {
+  const env = makeEnv();
+  try {
+    const child = ensureChild(env.db);
+    setTaskDone(env.db, child.id, "2026-03-05", "read", true);
+    setTaskDone(env.db, child.id, "2026-03-05", "listen", true);
+    setTaskDone(env.db, child.id, "2026-03-06", "phonics", true);
+
+    const cal = buildCalendar(env.db, child.id, 2026, 3);
+    assert.equal(cal.days.length, 31, "3 月 31 天");
+    assert.equal(cal.totals.activeDays, 2);
+    assert.equal(cal.totals.doneTasks, 3);
+    assert.ok(cal.totals.stars > 0);
+    assert.equal(cal.days[4].done, 2, "3 月 5 日两项");
+    assert.equal(cal.days[0].done, 0);
+    assert.equal(typeof cal.firstWeekday, "number");
+  } finally {
+    env.close();
+  }
+});
+
+test("日历：二月天数正确", () => {
+  const env = makeEnv();
+  try {
+    const child = ensureChild(env.db);
+    assert.equal(buildCalendar(env.db, child.id, 2026, 2).days.length, 28);
+    assert.equal(buildCalendar(env.db, child.id, 2024, 2).days.length, 29, "闰年");
   } finally {
     env.close();
   }

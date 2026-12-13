@@ -1,10 +1,6 @@
 import { useEffect, useState } from "react";
-import { api } from "../api.ts";
-import type { WeekStats } from "../api.ts";
-
-interface Props {
-  onBack: () => void;
-}
+import { api, recordingUrl } from "../api.ts";
+import type { CalendarPayload, RecordingRow, WeekStats } from "../api.ts";
 
 const WEEKDAY = ["日", "一", "二", "三", "四", "五", "六"];
 
@@ -18,16 +14,39 @@ function shortDate(date: string): string {
   return Number(m) + "/" + Number(d);
 }
 
-export default function GrowthView({ onBack }: Props) {
+export default function GrowthView({ onBack }: { onBack: () => void }) {
   const [stats, setStats] = useState<WeekStats | null>(null);
+  const [cal, setCal] = useState<CalendarPayload | null>(null);
+  const [recs, setRecs] = useState<RecordingRow[]>([]);
   const [error, setError] = useState<string | null>(null);
+
+  const now = new Date();
+  const [year, setYear] = useState(now.getFullYear());
+  const [month, setMonth] = useState(now.getMonth() + 1);
 
   useEffect(() => {
     api
       .week(7)
       .then(setStats)
       .catch((e: Error) => setError(e.message));
+    api
+      .recordings()
+      .then(setRecs)
+      .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    api
+      .calendar(year, month)
+      .then(setCal)
+      .catch((e: Error) => setError(e.message));
+  }, [year, month]);
+
+  function shiftMonth(delta: number) {
+    const d = new Date(year, month - 1 + delta, 1);
+    setYear(d.getFullYear());
+    setMonth(d.getMonth() + 1);
+  }
 
   if (error) {
     return (
@@ -40,92 +59,165 @@ export default function GrowthView({ onBack }: Props) {
     );
   }
 
-  if (!stats) return <div className="empty">加载中…</div>;
-
-  const maxStars = Math.max(1, ...stats.days.map((d) => d.stars));
-  const t = stats.totals;
+  const maxStars = stats ? Math.max(1, ...stats.days.map((d) => d.stars)) : 1;
+  const t = stats?.totals;
 
   return (
     <>
       <div className="topbar">
+        <h1>记录统计</h1>
+        <span className="spacer" />
+        {stats && (
+          <span className="pill">
+            🔥 连续 <b>{stats.streak}</b> 天
+          </span>
+        )}
+      </div>
+
+      {stats && t && (
+        <>
+          <div className="stat-cards">
+            <div className="stat-card">
+              <b>{t.activeDays}</b>
+              <span>近 7 天学习</span>
+            </div>
+            <div className="stat-card">
+              <b>{t.doneTasks}</b>
+              <span>完成任务</span>
+            </div>
+            <div className="stat-card">
+              <b>{t.stars}</b>
+              <span>获得星星</span>
+            </div>
+            <div className="stat-card">
+              <b>{t.minutes}</b>
+              <span>总分钟</span>
+            </div>
+          </div>
+
+          <h2 className="sec-title" style={{ marginTop: 22 }}>
+            最近 7 天
+          </h2>
+          <div className="week-chart">
+            {stats.days.map((d) => {
+              const h = d.stars === 0 ? 3 : Math.round((d.stars / maxStars) * 100);
+              return (
+                <div className="week-col" key={d.date}>
+                  <div className="week-bar-wrap">
+                    <div
+                      className={"week-bar" + (d.stars > 0 ? " has" : "")}
+                      style={{ height: h + "%" }}
+                      title={d.date + "  " + d.stars + " 星 · " + d.minutes + " 分钟"}
+                    />
+                  </div>
+                  <div className="week-count">{d.stars > 0 ? d.stars : ""}</div>
+                  <div className="week-label">
+                    {weekdayOf(d.date)}
+                    <br />
+                    <span style={{ opacity: 0.6 }}>{shortDate(d.date)}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <h2 className="sec-title" style={{ marginTop: 22 }}>
+            时间分配
+          </h2>
+          <div className="stat-cards">
+            <div className="stat-card">
+              <b>{t.byKind.read}</b>
+              <span>阅读（分钟）</span>
+            </div>
+            <div className="stat-card">
+              <b>{t.byKind.listen}</b>
+              <span>听力（分钟）</span>
+            </div>
+            <div className="stat-card">
+              <b>{t.byKind.watch}</b>
+              <span>动画（分钟）</span>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* 日历热力图 */}
+      <h2 className="sec-title" style={{ marginTop: 24 }}>
+        打卡日历
+      </h2>
+      <div className="calendar">
+        <div className="cal-head">
+          <button className="btn ghost" onClick={() => shiftMonth(-1)}>
+            ← 上月
+          </button>
+          <b>
+            {year} 年 {month} 月
+          </b>
+          <button className="btn ghost" onClick={() => shiftMonth(1)}>
+            下月 →
+          </button>
+        </div>
+
+        <div className="cal-grid cal-week">
+          {WEEKDAY.map((w) => (
+            <div key={w} className="cal-wd">
+              {w}
+            </div>
+          ))}
+        </div>
+
+        <div className="cal-grid">
+          {Array.from({ length: cal?.firstWeekday ?? 0 }).map((_, i) => (
+            <div key={"pad" + i} className="cal-cell empty" />
+          ))}
+          {(cal?.days ?? []).map((d) => {
+            const level = d.stars === 0 ? 0 : d.stars <= 2 ? 1 : d.stars <= 4 ? 2 : d.stars <= 6 ? 3 : 4;
+            return (
+              <div
+                key={d.date}
+                className={"cal-cell lv" + level}
+                title={d.date + "：" + d.done + " 项 · " + d.stars + " 星 · " + d.minutes + " 分钟"}
+              >
+                <span>{Number(d.date.slice(-2))}</span>
+                {d.stars > 0 && <i>{d.stars}</i>}
+              </div>
+            );
+          })}
+        </div>
+
+        {cal && (
+          <div className="saved-hint" style={{ marginTop: 8 }}>
+            本月：{cal.totals.activeDays} 天有学习 · {cal.totals.doneTasks} 项任务 · {cal.totals.stars} 颗星 ·{" "}
+            {cal.totals.minutes} 分钟
+          </div>
+        )}
+      </div>
+
+      {/* 录音 */}
+      <h2 className="sec-title" style={{ marginTop: 24 }}>
+        跟读录音（{recs.length}）
+      </h2>
+      {recs.length === 0 ? (
+        <div className="empty" style={{ padding: "24px 10px" }}>
+          还没有录音。在书里点「开始录音」录一段试试。
+        </div>
+      ) : (
+        <ul className="rec-list">
+          {recs.map((r) => (
+            <li key={r.id}>
+              <span>{r.created_at}</span>
+              <span className="saved-hint">{r.label ?? ""}</span>
+              <audio src={recordingUrl(r.id)} controls preload="none" />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="row" style={{ marginTop: 22 }}>
         <button className="btn ghost" onClick={onBack}>
           ← 返回今日
         </button>
-        <h1>最近 7 天</h1>
-        <span className="spacer" />
-        <span className="pill">
-          🔥 连续 <b>{stats.streak}</b> 天
-        </span>
       </div>
-
-      <div className="stat-cards">
-        <div className="stat-card">
-          <b>{t.activeDays}</b>
-          <span>学习天数</span>
-        </div>
-        <div className="stat-card">
-          <b>{t.doneTasks}</b>
-          <span>完成任务</span>
-        </div>
-        <div className="stat-card">
-          <b>{t.stars}</b>
-          <span>获得星星</span>
-        </div>
-        <div className="stat-card">
-          <b>{t.minutes}</b>
-          <span>总分钟</span>
-        </div>
-      </div>
-
-      <h2 className="sec-title" style={{ marginTop: 22 }}>
-        每天星星
-      </h2>
-      <div className="week-chart">
-        {stats.days.map((d) => {
-          const h = d.stars === 0 ? 3 : Math.round((d.stars / maxStars) * 100);
-          return (
-            <div className="week-col" key={d.date}>
-              <div className="week-bar-wrap">
-                <div
-                  className={"week-bar" + (d.stars > 0 ? " has" : "")}
-                  style={{ height: h + "%" }}
-                  title={d.date + "  " + d.stars + " 星 · " + d.minutes + " 分钟"}
-                />
-              </div>
-              <div className="week-count">{d.stars > 0 ? d.stars : ""}</div>
-              <div className="week-label">
-                {weekdayOf(d.date)}
-                <br />
-                <span style={{ opacity: 0.6 }}>{shortDate(d.date)}</span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <h2 className="sec-title" style={{ marginTop: 24 }}>
-        时间分配
-      </h2>
-      <div className="stat-cards">
-        <div className="stat-card">
-          <b>{t.byKind.read}</b>
-          <span>阅读（分钟）</span>
-        </div>
-        <div className="stat-card">
-          <b>{t.byKind.listen}</b>
-          <span>听力（分钟）</span>
-        </div>
-        <div className="stat-card">
-          <b>{t.byKind.watch}</b>
-          <span>动画（分钟）</span>
-        </div>
-      </div>
-
-      {stats.bestDay && (
-        <p className="saved-hint" style={{ marginTop: 18 }}>
-          最好的一天：{shortDate(stats.bestDay.date)}，{stats.bestDay.stars} 颗星。
-        </p>
-      )}
     </>
   );
 }

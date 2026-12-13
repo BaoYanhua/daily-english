@@ -257,9 +257,10 @@ export function buildToday(
   const assignment: Record<string, string | null> = {
     listen: listenPick?.id ?? null,
     read: readPick?.id ?? null,
-    phonics: null, // 拼读没有具体条目
+    phonics: null, // 拼读没有具体条目，去「拼读闯关」做
     speak: speakPick?.id ?? null,
     video: videoPick?.id ?? null,
+    sight: null, // 高频词没有具体条目，去「资源地图 → 高频词」做
   };
 
   db.exec("BEGIN");

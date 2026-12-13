@@ -1199,3 +1199,108 @@ iframe.pdf {
   background: #ede9fe;
   color: #6d28d9;
 }
+
+/* ---------- 撒花 ---------- */
+
+.confetti {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 40;
+}
+
+.confetti span {
+  position: absolute;
+  top: -40px;
+  font-size: 22px;
+  animation-name: confetti-fall;
+  animation-timing-function: cubic-bezier(0.3, 0.6, 0.5, 1);
+  animation-fill-mode: forwards;
+}
+
+@keyframes confetti-fall {
+  from {
+    transform: translateY(0) rotate(0deg);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(105vh) rotate(540deg);
+    opacity: 0.9;
+  }
+}
+
+/* ---------- 日历热力图 ---------- */
+
+.calendar {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+
+.cal-week {
+  margin-bottom: 4px;
+}
+
+.cal-wd {
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+  padding-bottom: 4px;
+}
+
+.cal-cell {
+  aspect-ratio: 1 / 1;
+  border-radius: 8px;
+  background: #f2f4f8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: #7b8394;
+  position: relative;
+  min-height: 34px;
+}
+
+.cal-cell.empty {
+  background: transparent;
+}
+
+.cal-cell i {
+  font-style: normal;
+  font-size: 9px;
+  opacity: 0.85;
+}
+
+.cal-cell.lv1 {
+  background: #dbe7ff;
+  color: #29509e;
+}
+.cal-cell.lv2 {
+  background: #b9cffd;
+  color: #1e3f85;
+}
+.cal-cell.lv3 {
+  background: #8fb0f5;
+  color: #102a5c;
+}
+.cal-cell.lv4 {
+  background: var(--brand);
+  color: #fff;
+}

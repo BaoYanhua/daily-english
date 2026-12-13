@@ -12,7 +12,7 @@ import GrowthView from "./views/GrowthView.tsx";
 import ItemView from "./views/ItemView.tsx";
 
 type Tab = "today" | "shelf" | "catalog" | "vault" | "map" | "phonics" | "logs" | "settings";
-type View = { t: "tab"; tab: Tab } | { t: "item"; itemId: string };
+type View = { t: "tab"; tab: Tab; sub?: string } | { t: "item"; itemId: string };
 
 const MENU: Array<{ id: Tab; icon: string; label: string }> = [
   { id: "today", icon: "📅", label: "今日任务" },
@@ -29,12 +29,13 @@ const MENU: Array<{ id: Tab; icon: string; label: string }> = [
 function parseHash(): View {
   const h = location.hash.replace(/^#\/?/, "");
   if (h.startsWith("item/")) return { t: "item", itemId: decodeURIComponent(h.slice(5)) };
-  const tab = MENU.find((t) => t.id === h);
-  return { t: "tab", tab: tab ? tab.id : "today" };
+  const [tabId, sub] = h.split("/");
+  const tab = MENU.find((t) => t.id === tabId);
+  return { t: "tab", tab: tab ? tab.id : "today", sub: sub || undefined };
 }
 
 function hashOf(v: View): string {
-  return v.t === "item" ? "#/item/" + encodeURIComponent(v.itemId) : "#/" + v.tab;
+  return v.t === "item" ? "#/item/" + encodeURIComponent(v.itemId) : "#/" + v.tab + (v.sub ? "/" + v.sub : "");
 }
 
 /** 还没实现的模块先给一个说明页，菜单点了有反馈 */
@@ -184,6 +185,8 @@ export default function App() {
             onOpenItem={(itemId) => setView({ t: "item", itemId })}
             onBrowse={() => goTab("shelf")}
             onGrowth={() => goTab("logs")}
+            onOpenBooks={() => goTab("shelf")}
+            onOpenMap={() => goTab("map")}
             onToggle={(taskId, done) => void toggle(taskId, done)}
             onRetry={() => void loadToday()}
           />
@@ -193,7 +196,7 @@ export default function App() {
 
         {view.t === "tab" && view.tab === "vault" && <VaultView onBack={backToToday} />}
 
-        {view.t === "tab" && view.tab === "map" && <MapView />}
+        {view.t === "tab" && view.tab === "map" && <MapView initialTab={view.sub} />}
 
         {view.t === "tab" && view.tab === "logs" && <GrowthView onBack={backToToday} />}
 

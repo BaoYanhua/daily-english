@@ -9,7 +9,7 @@ export interface TaskDef {
 }
 
 /**
- * 本期启用的 5 项任务（sight 高频词留到后续阶段）。
+ * 本期启用的 6 项任务（与 v1 对齐）。
  * id 会作为 day_tasks.task 的键，改名会让历史数据变成孤儿，不要改。
  */
 export const TASK_DEFS: TaskDef[] = [
@@ -18,6 +18,7 @@ export const TASK_DEFS: TaskDef[] = [
   { id: "phonics", name: "拼读 5 分钟", icon: "🔤", minutes: 5, hint: "字母音 + 简单 CVC 词，少量但每天" },
   { id: "speak", name: "跟读录音", icon: "🎙️", minutes: 3, hint: "录下来自己听一遍，比家长纠正有效" },
   { id: "video", name: "看动画", icon: "📺", minutes: 15, hint: "精听一集，不要一次看五集" },
+  { id: "sight", name: "高频词", icon: "✨", minutes: 3, hint: "过 5–10 个 Dolch 高频词，看到能读出来" },
 ];
 
 export const ACTIVE_TASK_IDS: TaskId[] = TASK_DEFS.map((t) => t.id);
