@@ -9,7 +9,6 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { once } from "node:events";
 import { loadNasConfig, WebDavClient } from "../src/server/webdav.ts";
 
 const args = process.argv.slice(2);
@@ -84,12 +83,41 @@ async function downloadOne(entry: { name: string; path: string; size: number }):
     const upstream = await client.get(entry.path);
     const ws = fs.createWriteStream(tmp);
     let received = 0;
+    let lastDataAt = Date.now();
 
     upstream.on("data", (chunk: Buffer) => {
       received += chunk.length;
+      lastDataAt = Date.now();
     });
+
+    // 看门狗：45 秒没有任何数据就判定卡死，主动断开重来。
+    // 曾经因为极空间偶发挂起导致整个下载流程僵住。
+    let stalled = false;
+    const watchdog = setInterval(() => {
+      if (Date.now() - lastDataAt > 45000) {
+        stalled = true;
+        upstream.destroy();
+        ws.destroy();
+      }
+    }, 5000);
+
+    const finished = new Promise<void>((resolve, reject) => {
+      ws.on("finish", resolve);
+      ws.on("error", reject);
+      upstream.on("error", reject);
+    });
+
     upstream.pipe(ws);
-    await once(ws, "finish");
+    try {
+      await finished;
+    } finally {
+      clearInterval(watchdog);
+    }
+
+    if (stalled) {
+      fs.rmSync(tmp, { force: true });
+      throw new Error("传输卡死（45 秒无数据），已中断");
+    }
 
     if (entry.size > 0 && received !== entry.size) {
       fs.rmSync(tmp, { force: true });
