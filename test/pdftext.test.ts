@@ -35,7 +35,11 @@ test("抽句：A Cold Day 抽出 8 句，页码 3-10（封面版权页不算）"
   assert.equal(sentences[0].text, "The air feels cold today.");
   assert.equal(sentences[7].page, 10);
   assert.equal(sentences[7].text, "The hot chocolate feels good today!");
-  assert.equal(pages.length, 8);
+  // 翻页序列 = 封面（书页 1） + 正文 3..10，共 9 页
+  assert.equal(pages.length, 9);
+  assert.equal(pages[0].page, 1, "第 1 页是封面");
+  assert.equal(pages[0].pdfPage, 1);
+  assert.equal(pages[1].page, 3, "封面之后直接进正文第 3 页");
 });
 
 test("布局：B 级是上下排，下半页 rotate 180", async (t) => {

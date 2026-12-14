@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, mediaUrl } from "../api.ts";
 import type { BookPack, ItemDetail } from "../api.ts";
 import { renderBookPage } from "../lib/pdfDoc.ts";
@@ -12,7 +12,7 @@ interface Props {
   onChanged?: () => void;
 }
 
-type Tab = "listen" | "follow" | "practice" | "plan" | "other";
+type Tab = "listen" | "picture" | "follow" | "practice" | "plan" | "other";
 
 const ROLE_LABEL: Record<string, string> = {
   audio: "朗读音频",
@@ -34,8 +34,11 @@ interface StepState {
 /**
  * 一本书的学习页。
  *
- * 默认是「听读模式」：左边是书页（摆正的单页），右边是音频 + 当前句子。
- * 音频播放时按句子自动翻页；点某一句就从那一句开始播。
+ * 四个入口：
+ *   📖 看绘本 —— 纯看图，自己翻页（从封面开始）
+ *   🎧 听读   —— 音频 + 自己翻页（不强制跟页走，听到哪翻到哪）
+ *   🎙️ 逐句跟读 —— 一句一句听、录、回放
+ *   ✏️ 做练习 / 📋 家长教案 / 其他版本
  *
  * 三步：听一遍 → 看图读一遍 → 跟读 2 句，全部做完「读一本书」任务自动完成。
  */
@@ -48,9 +51,7 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
   const [pageImg, setPageImg] = useState<string | null>(null);
   const [pageLoading, setPageLoading] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [activeIdx, setActiveIdx] = useState(0);
   const [steps, setSteps] = useState<StepState[]>([]);
-  const [autoFlip, setAutoFlip] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
   const [nextBook, setNextBook] = useState<{ itemId: string; title: string } | null>(null);
 
@@ -71,10 +72,8 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
         if (!alive) return;
         setDetail(d);
         setPack(p);
-        // 起点：第一句所在的页（跳过封面、版权页）
-        const firstPage = p.sentences[0]?.page ?? p.pages[0]?.page ?? 1;
-        setPageNo(firstPage);
-        setActiveIdx(0);
+        // 从封面开始翻（书页 1）
+        setPageNo(p.pages[0]?.page ?? 1);
       })
       .catch((e: Error) => alive && setError(e.message));
 
@@ -84,7 +83,6 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
   }, [itemId]);
 
   useEffect(() => {
-    if (!alive2()) return;
     api
       .today()
       .then((t) => {
@@ -92,13 +90,7 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
         if (read?.steps) setSteps(read.steps.map((s) => ({ id: s.id, name: s.name, icon: s.icon, done: s.done })));
       })
       .catch(() => {});
-    return () => {};
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemId]);
-
-  function alive2(): boolean {
-    return true;
-  }
 
   useEffect(() => {
     let alive = true;
@@ -140,43 +132,34 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
     };
   }, [pdfAssetId, pack, pageNo]);
 
+  /* ---------- 翻页快捷键（看绘本时左右方向键） ---------- */
+  const pageList = useMemo(() => pack?.pages ?? [], [pack]);
+  const curPageIdx = pageList.findIndex((p) => p.page === pageNo);
+
+  const goPage = (i: number) => {
+    const p = pageList[i];
+    if (p) setPageNo(p.page);
+  };
+
+  useEffect(() => {
+    if (tab !== "picture" && tab !== "listen") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") goPage(Math.max(0, curPageIdx - 1));
+      if (e.key === "ArrowRight") goPage(Math.min(pageList.length - 1, curPageIdx + 1));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, curPageIdx, pageList]);
+
   /* ---------- 音频 ---------- */
   const sentences = pack?.sentences ?? [];
-
-  /** 第 i 句在音频里的时间段（等分） */
-  function segmentOf(i: number, duration: number): { from: number; to: number } {
-    const n = Math.max(1, sentences.length);
-    return { from: (i / n) * duration, to: ((i + 1) / n) * duration };
-  }
-
-  function playFrom(i: number) {
-    const el = audioRef.current;
-    if (!el) return;
-    if (!Number.isFinite(el.duration) || el.duration <= 0) {
-      void el.play();
-      return;
-    }
-    el.currentTime = segmentOf(i, el.duration).from;
-    void el.play();
-  }
 
   function togglePlay() {
     const el = audioRef.current;
     if (!el) return;
     if (el.paused) void el.play();
     else el.pause();
-  }
-
-  function onTimeUpdate() {
-    const el = audioRef.current;
-    if (!el || !Number.isFinite(el.duration) || el.duration <= 0) return;
-    const n = sentences.length;
-    if (!n) return;
-    // 当前播到第几句（等分）
-    const ratio = Math.min(0.9999, el.currentTime / el.duration);
-    const idx = Math.floor(ratio * n);
-    if (idx !== activeIdx) setActiveIdx(idx);
-    if (autoFlip && sentences[idx] && sentences[idx].page !== pageNo) setPageNo(sentences[idx].page);
   }
 
   async function onEnded() {
@@ -224,15 +207,14 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
   const planAssets = assets.filter((a) => a.role === "plan");
   const otherAssets = assets.filter((a) => a.role === "book_alt" || a.role === "book_ds" || a.role === "book");
 
-  const pageList = useMemo(() => pack?.pages ?? [], [pack]);
-  const curPageIdx = pageList.findIndex((p) => p.page === pageNo);
-
   if (error && !detail) return <div className="banner error">{error}</div>;
   if (!detail || !pack) return <div className="empty">加载中…</div>;
 
   const title = detail.item.title;
   const level = detail.item.level ?? "";
   const progress = detail.progress;
+  const totalPages = pageList.length;
+  const lastPageNo = pageList[pageList.length - 1]?.page ?? pageNo;
 
   return (
     <div className="bookview">
@@ -271,6 +253,9 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
 
       {/* 学习动作 tabs */}
       <div className="book-tabs">
+        <button className={"book-tab" + (tab === "picture" ? " on" : "")} onClick={() => setTab("picture")}>
+          📖 看绘本
+        </button>
         <button className={"book-tab" + (tab === "listen" ? " on" : "")} onClick={() => setTab("listen")}>
           🎧 听读
         </button>
@@ -292,7 +277,60 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
         </button>
       </div>
 
-      {/* ---------------- 听读 ---------------- */}
+      {/* ---------------- 纯看绘本：自己翻 ---------------- */}
+      {tab === "picture" && (
+        <div className="picture-body">
+          <div className="picture-stage">
+            <button
+              className="page-turn prev"
+              disabled={curPageIdx <= 0}
+              onClick={() => goPage(curPageIdx - 1)}
+              aria-label="上一页"
+              title="上一页（←）"
+            >
+              ‹
+            </button>
+            {pageImg ? (
+              <img className="page-img big" src={pageImg} alt={"第 " + pageNo + " 页"} />
+            ) : (
+              <div className="empty">{pageLoading ? "书页加载中…" : "这本书还没有渲染出书页"}</div>
+            )}
+            <button
+              className="page-turn next"
+              disabled={curPageIdx < 0 || curPageIdx >= pageList.length - 1}
+              onClick={() => goPage(curPageIdx + 1)}
+              aria-label="下一页"
+              title="下一页（→）"
+            >
+              ›
+            </button>
+          </div>
+          <div className="picture-foot">
+            <button className="btn small" disabled={curPageIdx <= 0} onClick={() => goPage(0)}>
+              ⤒ 回到封面
+            </button>
+            <span className="saved-hint">
+              第 {curPageIdx + 1} / {totalPages} 页 · 左右方向键也能翻
+            </span>
+            <span className="spacer" />
+            <button className="btn" disabled={curPageIdx <= 0} onClick={() => goPage(curPageIdx - 1)}>
+              ← 上一页
+            </button>
+            <button className="btn primary" disabled={curPageIdx >= totalPages - 1} onClick={() => goPage(curPageIdx + 1)}>
+              下一页 →
+            </button>
+          </div>
+          <div className="picture-foot">
+            <span className="saved-hint">自己一页一页翻着读；读完点这里：</span>
+            <button className="btn" onClick={() => void markRead()}>
+              ✓ 我读完了
+            </button>
+            {msg && <span className="saved-hint">{msg}</span>}
+          </div>
+        </div>
+      )}
+
+      {/* ---------------- 听读：音频 + 自己翻页 ---------------- */}
       {tab === "listen" && (
         <div className="listen-body">
           <div className="listen-page">
@@ -312,61 +350,32 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
                   preload="metadata"
                   onPlay={() => setPlaying(true)}
                   onPause={() => setPlaying(false)}
-                  onTimeUpdate={onTimeUpdate}
                   onEnded={() => void onEnded()}
                 />
                 <div className="listen-controls">
                   <button className="btn primary big" onClick={togglePlay}>
-                    {playing ? "⏸ 暂停" : "▶ 播放整本"}
+                    {playing ? "⏸ 暂停" : "▶ 播放整本音频"}
                   </button>
-                  <label className="speed">
-                    <input type="checkbox" checked={autoFlip} onChange={(e) => setAutoFlip(e.target.checked)} />
-                    自动翻页
-                  </label>
                 </div>
+                <p className="saved-hint" style={{ margin: 0 }}>
+                  边听边自己翻页。听完一遍，「听一遍」这一步会自动打勾。
+                </p>
               </>
             ) : (
-              <div className="banner">这本书还没有音频，可以先看下面的句子自己读。</div>
+              <div className="banner">这本书还没有音频，可以先在「看绘本」里自己读。</div>
             )}
 
             <div className="page-nav">
-              <button className="btn small" disabled={curPageIdx <= 0} onClick={() => setPageNo(pageList[curPageIdx - 1].page)}>
+              <button className="btn small" disabled={curPageIdx <= 0} onClick={() => goPage(curPageIdx - 1)}>
                 ← 上一页
               </button>
               <span className="saved-hint">
-                第 {pageNo} / {pageList[pageList.length - 1]?.page ?? pageNo} 页
+                第 {curPageIdx + 1} / {totalPages} 页
               </span>
-              <button
-                className="btn small"
-                disabled={curPageIdx < 0 || curPageIdx >= pageList.length - 1}
-                onClick={() => setPageNo(pageList[curPageIdx + 1].page)}
-              >
+              <button className="btn small" disabled={curPageIdx >= totalPages - 1} onClick={() => goPage(curPageIdx + 1)}>
                 下一页 →
               </button>
             </div>
-
-            {sentences.length > 0 && (
-              <>
-                <div className="sec-label">点一句，从那句开始听</div>
-                <ol className="sentence-list-v">
-                  {sentences.map((s, i) => (
-                    <li key={s.idx}>
-                      <button
-                        className={"sentence-row" + (i === activeIdx ? " on" : "")}
-                        onClick={() => {
-                          setActiveIdx(i);
-                          setPageNo(s.page);
-                          playFrom(i);
-                        }}
-                      >
-                        <span className="sentence-no">{i + 1}</span>
-                        <span className="sentence-txt">{s.text}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-              </>
-            )}
 
             <div className="listen-foot">
               <button className="btn" onClick={() => void markRead()}>
@@ -379,7 +388,14 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
       )}
 
       {/* ---------------- 跟读 ---------------- */}
-      {tab === "follow" && <ReadAlong itemId={itemId} pack={pack} onBack={() => setTab("listen")} onRecorded={() => void refreshSteps()} />}
+      {tab === "follow" && (
+        <ReadAlong
+          itemId={itemId}
+          pack={pack}
+          onBack={() => setTab("listen")}
+          onRecorded={() => void refreshSteps()}
+        />
+      )}
 
       {/* ---------------- 练习 ---------------- */}
       {tab === "practice" && (
@@ -394,7 +410,11 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
             </div>
           ))}
           {practiceAssets[0] && (
-            <iframe className="asset-pdf" src={mediaUrl(practiceAssets[0].id) + "#toolbar=0&navpanes=0"} title="练习" />
+            <iframe
+              className="asset-pdf"
+              src={mediaUrl(practiceAssets[0].id) + "#toolbar=0&navpanes=0"}
+              title="练习"
+            />
           )}
         </div>
       )}

@@ -3026,3 +3026,75 @@ iframe.pdf {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- 看绘本（自己翻页） ---------- */
+
+.picture-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.picture-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #f3f5fa;
+  border-radius: 16px;
+  padding: 18px 12px;
+}
+
+.page-img.big {
+  max-width: 760px;
+  width: 100%;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 4px 18px rgba(30, 40, 70, 0.12);
+}
+
+.page-turn {
+  flex: none;
+  width: 46px;
+  height: 84px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: #34405a;
+  font-size: 34px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.page-turn:hover:not(:disabled) {
+  background: #eef3ff;
+  border-color: #c8d6f6;
+}
+
+.page-turn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.picture-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.picture-foot .spacer {
+  flex: 1;
+}
+
+@media (max-width: 880px) {
+  .picture-stage {
+    padding: 10px 6px;
+    gap: 6px;
+  }
+  .page-turn {
+    width: 34px;
+    height: 64px;
+    font-size: 26px;
+  }
+}

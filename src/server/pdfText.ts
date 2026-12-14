@@ -235,6 +235,14 @@ export async function extractBook(absPdfPath: string): Promise<ExtractedBook> {
     }
 
     logical.sort((a, b) => a.page - b.page);
+
+    // 正文之前是封面（没有页码）——也要能翻到，从封面开始翻。
+    // 只收 PDF 第 1 页当「封面」；扉页/版权页（PDF 第 2 页）不放进翻页序列，
+    // 免得孩子翻到一页全是版权的字。
+    const firstContentPdf = pages.length ? Math.min(...pages.map((p) => p.pdfPage)) : doc.numPages + 1;
+    const front: BookPageBox[] = [];
+    if (firstContentPdf > 1) front.push({ page: 1, pdfPage: 1, x0: 0, y0: 0, x1: 1, y1: 1, rotate: 0 });
+    pages.push(...front);
     pages.sort((a, b) => a.page - b.page);
 
     const sentences: BookSentence[] = [];

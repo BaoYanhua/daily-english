@@ -4,12 +4,14 @@ import type { BookPack, RecordingRow } from "../api.ts";
 import { renderBookPage } from "../lib/pdfDoc.ts";
 
 /**
- * 逐句跟读。
+ * 跟读录音。
  *
- * 左边是书页（摆正的单页），右边是当前这一句：
- *   听这一句 → 自己读 → 录下来 → 回放对比
+ * 左边是书页（摆正的单页），右边是这一句的文本：
+ *   看句子 → 自己读 → 录下来 → 回放对比
  *
- * 句子文本来自书页文字层（服务端抽好的），所以孩子知道要读什么。
+ * 音频是整本一个文件（没有逐句时间戳，静音切分也不稳定），
+ * 所以这里不按「第几句对应的秒数」跳转——只提供「播放整本」。
+ * 句子用来对照着读，页码自己翻。
  */
 export default function ReadAlong({
   itemId,
@@ -33,7 +35,6 @@ export default function ReadAlong({
   const [slow, setSlow] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const stopAt = useRef<number | null>(null);
   const recRef = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const recTimer = useRef<number | null>(null);
@@ -73,31 +74,14 @@ export default function ReadAlong({
     };
   }, []);
 
-  function seg(i: number): { from: number; to: number } | null {
-    const el = audioRef.current;
-    if (!el || !Number.isFinite(el.duration) || el.duration <= 0 || !sentences.length) return null;
-    const n = sentences.length;
-    return { from: (i / n) * el.duration, to: ((i + 1) / n) * el.duration };
-  }
-
-  function play(i = idx) {
+  function toggleAudio() {
     const el = audioRef.current;
     if (!el) return;
-    const s = seg(i);
-    if (s) el.currentTime = s.from;
-    stopAt.current = s?.to ?? null;
-    el.playbackRate = slow ? 0.75 : 1;
-    void el.play();
-    setPlaying(true);
-  }
-
-  function onTimeUpdate() {
-    const el = audioRef.current;
-    if (!el || stopAt.current === null) return;
-    if (el.currentTime >= stopAt.current) {
+    if (el.paused) {
+      el.playbackRate = slow ? 0.75 : 1;
+      void el.play();
+    } else {
       el.pause();
-      stopAt.current = null;
-      setPlaying(false);
     }
   }
 
@@ -150,10 +134,10 @@ export default function ReadAlong({
       <div className="readalong">
         <div className="readalong-head">
           <button className="btn ghost" onClick={onBack}>
-            ← 返回听读
+            ← 返回
           </button>
         </div>
-        <div className="empty">这本书没有抽出文字（可能是纯图片书），暂时不能用逐句跟读。</div>
+        <div className="empty">这本书没有抽出文字（可能是纯图片书），暂时不能逐句跟读。</div>
       </div>
     );
   }
@@ -174,7 +158,17 @@ export default function ReadAlong({
             <button className={"btn small" + (slow ? " primary" : "")} onClick={() => setSlow((s) => !s)}>
               慢速 0.75×
             </button>
-            <audio ref={audioRef} src={mediaUrl(pack.audioAssetId)} preload="metadata" onTimeUpdate={onTimeUpdate} onEnded={() => setPlaying(false)} />
+            <audio
+              ref={audioRef}
+              src={mediaUrl(pack.audioAssetId)}
+              preload="metadata"
+              onPlay={() => setPlaying(true)}
+              onPause={() => setPlaying(false)}
+              onEnded={() => setPlaying(false)}
+            />
+            <button className="btn primary small" onClick={toggleAudio}>
+              {playing ? "⏸ 暂停音频" : "▶ 播放整本音频"}
+            </button>
           </>
         )}
       </div>
@@ -183,15 +177,15 @@ export default function ReadAlong({
 
       <div className="readalong-body">
         <div className="readalong-pdf">
-          {pageImg ? <img className="page-img" src={pageImg} alt={"第 " + (cur?.page ?? "") + " 页"} /> : <div className="empty">书页加载中…</div>}
+          {pageImg ? (
+            <img className="page-img" src={pageImg} alt={"第 " + (cur?.page ?? "") + " 页"} />
+          ) : (
+            <div className="empty">书页加载中…</div>
+          )}
         </div>
 
         <div className="readalong-side">
           <div className="sentence-big">{cur?.text}</div>
-
-          <button className="btn primary big" onClick={() => play()}>
-            {playing ? "▶ 播放中…" : "▶ 听这一句"}
-          </button>
 
           <div className="row">
             <button
@@ -224,12 +218,15 @@ export default function ReadAlong({
             </button>
           ) : (
             <button className="btn" onClick={() => void startRecord()}>
-              🎙️ 录这一句
+              🎙️ 读这一句，录下来
             </button>
           )}
           {msg && <p className="saved-hint">{msg}</p>}
 
-          <p className="saved-hint">先听一遍，再自己读一遍录下来；录完可以在下面回放，对比原音。</p>
+          <p className="saved-hint">
+            看着上面的句子读一遍，录下来再回放——孩子听自己的录音，比家长纠正更有效。
+            想听原音就点右上角「播放整本音频」。
+          </p>
 
           <div className="sentence-list">
             {sentences.map((s, i) => (
@@ -240,7 +237,6 @@ export default function ReadAlong({
                 onClick={() => {
                   setIdx(i);
                   setMsg(null);
-                  window.setTimeout(() => play(i), 80);
                 }}
               >
                 {i + 1}
