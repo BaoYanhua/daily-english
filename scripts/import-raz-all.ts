@@ -136,6 +136,9 @@ if (reset) {
     db.exec("BEGIN");
     try {
       for (const it of items) {
+        // 连带清理引用，否则今日任务会指向已经删掉的书，选书就选不出来
+        db.prepare("DELETE FROM progress WHERE item_id = ?").run(it.id);
+        db.prepare("DELETE FROM day_tasks WHERE item_id = ?").run(it.id);
         db.prepare("DELETE FROM books WHERE item_id = ?").run(it.id);
         db.prepare("DELETE FROM assets WHERE item_id = ?").run(it.id);
         db.prepare("DELETE FROM items WHERE id = ?").run(it.id);
