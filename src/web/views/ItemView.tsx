@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { SyntheticEvent } from "react";
 import { api, mediaUrl, recordingUrl } from "../api.ts";
+import ReadAlong from "../components/ReadAlong.tsx";
 import type { AssetRow, ItemDetail, RecordingRow } from "../api.ts";
 
 const REPORT_MS = 5000;
@@ -241,6 +242,7 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
   const [hint, setHint] = useState<string | null>(null);
   const [nextBook, setNextBook] = useState<{ itemId: string; title: string; level: string } | null>(null);
   const [justFinished, setJustFinished] = useState(false);
+  const [mode, setMode] = useState<"normal" | "readalong">("normal");
 
   const counted = useRef(false);
   const lastAt = useRef(0);
@@ -357,8 +359,19 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
 
   if (!detail) return <div className="empty">加载中…</div>;
 
+  // 逐句跟读模式：整页换成 ReadAlong
+  if (mode === "readalong") {
+    return <ReadAlong itemId={detail.item.id} onClose={() => setMode("normal")} />;
+  }
+
   const current = detail.assets.find((a) => a.id === active) ?? null;
   const startAt = detail.progress?.position ?? 0;
+  // 当前看的是视频时不给录音（对着动画片跟读没意义）
+  const showRecorder = !current || !current.mime.startsWith("video/");
+  // 同时有 PDF 正文和音频，才能做逐句跟读
+  const hasPdf = detail.assets.some((a) => a.mime === "application/pdf");
+  const hasAudioAsset = detail.assets.some((a) => a.mime.startsWith("audio/"));
+  const canReadAlong = hasPdf && hasAudioAsset;
 
   return (
     <>
@@ -368,6 +381,11 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
         </button>
         <h2>{detail.item.title}</h2>
         <span className="pill">{detail.item.level ?? "未分级"}</span>
+        {canReadAlong && (
+          <button className="btn primary" onClick={() => setMode("readalong")}>
+            🎙️ 逐句跟读
+          </button>
+        )}
         {hint && <span className="saved-hint">{hint}</span>}
       </div>
 
@@ -421,6 +439,8 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
         </div>
       )}
 
+      {/* 跟读录音只对「有文字/音频的读物」有意义，看动画时不需要 */}
+      {showRecorder && (
       <Recorder
         itemId={detail.item.id}
         onSaved={() => {
@@ -430,6 +450,7 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
             .catch(() => undefined);
         }}
       />
+      )}
 
       {recs.length > 0 && (
         <ul className="rec-list">

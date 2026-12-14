@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api.ts";
 import type { MediaCollection, MediaItem } from "../api.ts";
+import { normalizeMediaTitle } from "../../shared/mediaTitle.ts";
 
 function bytes(n: number): string {
   if (n >= 1024 ** 3) return (n / 1024 ** 3).toFixed(1) + "GB";
@@ -12,12 +13,40 @@ function mediaUrl(id: string): string {
   return "/resources/" + encodeURIComponent(id) + "/file";
 }
 
-/** 干净的显示名：去掉【】标记和多余空格；纯数字文件名显示成「第 N 集」 */
-function displayName(name: string): string {
-  const cleaned = name.replace(/【[^】]*】/g, "").replace(/_+/g, " ").replace(/\s+/g, " ").trim();
-  if (!cleaned) return name;
-  if (/^\\d+$/.test(cleaned)) return "第 " + Number(cleaned) + " 集";
-  return cleaned;
+/** 版本标签：双语讲解 / 绘本有声剧 / 磨耳朵 / 正课 */
+const VARIANT_TAGS: Array<{ key: string; label: string; cls: string }> = [
+  { key: "双语讲解", label: "双语讲解", cls: "dual" },
+  { key: "绘本有声剧", label: "纯英文", cls: "pure" },
+  { key: "磨耳朵", label: "磨耳朵", cls: "pure" },
+  { key: "正课", label: "正课", cls: "dual" },
+];
+
+
+function variantOf(name: string): { label: string; cls: string } | null {
+  for (const v of VARIANT_TAGS) {
+    if (name.includes(v.key)) return { label: v.label, cls: v.cls };
+  }
+  return null;
+}
+
+interface MediaGroup {
+  key: string;
+  title: string;
+  variants: MediaItem[];
+  finished: number;
+}
+
+function groupItems(items: MediaItem[]): MediaGroup[] {
+  const map = new Map<string, MediaGroup>();
+  for (const it of items) {
+    const title = normalizeMediaTitle(it.name);
+    const key = title.toLowerCase();
+    const g = map.get(key) ?? { key, title, variants: [], finished: 0 };
+    g.variants.push(it);
+    if (it.finished) g.finished++;
+    map.set(key, g);
+  }
+  return [...map.values()].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
 }
 
 export default function MediaView({ kind }: { kind: "video" | "audio" }) {
@@ -59,37 +88,40 @@ export default function MediaView({ kind }: { kind: "video" | "audio" }) {
   }, [kind, collection, group]);
 
   const active = useMemo(() => collections?.find((c) => c.id === collection) ?? null, [collections, collection]);
+  const groups = useMemo(() => groupItems(items), [items]);
 
-  /** 播放器里的「下一集」：列表里的下一个 */
-  function nextEpisode(): MediaItem | null {
-    if (!playing) return null;
-    const i = items.findIndex((x) => x.resourceId === playing.resourceId);
-    return i >= 0 && i + 1 < items.length ? items[i + 1] : null;
-  }
-
-  async function toggleWatched(item: MediaItem) {
+  async function markWatched(item: MediaItem, finished = true) {
     try {
-      await api.markMedia(item.resourceId, item.finished === 0);
+      await api.markMedia(item.resourceId, finished);
       setItems((prev) =>
         prev.map((x) =>
           x.resourceId === item.resourceId
-            ? { ...x, finished: x.finished ? 0 : 1, playCount: x.playCount + (x.finished ? 0 : 1) }
+            ? { ...x, finished: finished ? 1 : 0, playCount: x.playCount + (finished ? 1 : 0) }
             : x
         )
       );
-      // 更新体系进度
       if (active) {
         setCollections((prev) =>
           (prev ?? []).map((c) =>
-            c.id === active.id
-              ? { ...c, finished: c.finished + (item.finished ? -1 : 1) }
-              : c
+            c.id === active.id ? { ...c, finished: Math.max(0, c.finished + (finished ? 1 : -1)) } : c
           )
         );
+      }
+      if (finished && playing?.resourceId === item.resourceId) {
+        const next = nextVariant(item);
+        if (next) window.setTimeout(() => setPlaying(next), 1200);
       }
     } catch (e) {
       setError((e as Error).message);
     }
+  }
+
+  /** 同一个条目里的下一个版本（双语讲解→纯英文） */
+  function nextVariant(cur: MediaItem): MediaItem | null {
+    const g = groups.find((x) => x.variants.some((v) => v.resourceId === cur.resourceId));
+    if (!g) return null;
+    const i = g.variants.findIndex((v) => v.resourceId === cur.resourceId);
+    return i >= 0 && i + 1 < g.variants.length ? g.variants[i + 1] : null;
   }
 
   if (error) return <div className="banner error">{error}</div>;
@@ -129,7 +161,11 @@ export default function MediaView({ kind }: { kind: "video" | "audio" }) {
               <span className="chip-sub">
                 {c.finished}/{c.count}
               </span>
-              {p > 0 && <span className="mini-progress"><i style={{ width: p + "%" }} /></span>}
+              {p > 0 && (
+                <span className="mini-progress">
+                  <i style={{ width: p + "%" }} />
+                </span>
+              )}
             </button>
           );
         })}
@@ -142,58 +178,66 @@ export default function MediaView({ kind }: { kind: "video" | "audio" }) {
             全部
           </button>
           {active.groups.map((g) => (
-            <button
-              key={g.id}
-              className={"chip" + (group === g.id ? " on" : "")}
-              onClick={() => setGroup(g.id)}
-            >
-              {displayName(g.name)} <span className="chip-sub">{g.finished}/{g.count}</span>
+            <button key={g.id} className={"chip" + (group === g.id ? " on" : "")} onClick={() => setGroup(g.id)}>
+              {g.name} <span className="chip-sub">{g.finished}/{g.count}</span>
             </button>
           ))}
         </div>
       )}
 
-      {active && (
-        <p className="saved-hint" style={{ marginTop: -4 }}>
-          {active.name}：共 {total} 个
-        </p>
-      )}
+      <p className="saved-hint" style={{ marginTop: -4 }}>
+        共 {groups.length} 部（{total} 个文件）。同一部的双语版和纯英文版合在一张卡片里。
+      </p>
 
-      <ul className="media-list">
-        {items.map((it) => (
-          <li key={it.resourceId} className={it.finished ? "watched" : ""}>
-            <button className="play-btn" onClick={() => setPlaying(it)} title="播放">
-              {kind === "video" ? "▶" : "🎧"}
-            </button>
-            <span className="media-name" title={it.relPath}>
-              {displayName(it.name)}
-            </span>
-            {it.level && <span className="tag lv">{it.level}</span>}
-            <span className="media-size">{bytes(it.size)}</span>
-            {it.finished ? (
-              <span className="tag ok">已{kind === "video" ? "看" : "听"}</span>
-            ) : (
-              <button className="btn ghost small" onClick={() => void toggleWatched(it)}>
-                标记已{kind === "video" ? "看" : "听"}
+      <ul className="media-grid">
+        {groups.map((g) => {
+          const allWatched = g.finished >= g.variants.length;
+          const firstUnwatched = g.variants.find((v) => !v.finished) ?? g.variants[0];
+          return (
+            <li key={g.key} className={"media-card" + (allWatched ? " watched" : "")}>
+              <button className="media-cover" onClick={() => setPlaying(firstUnwatched)}>
+                <span className="media-play">{kind === "video" ? "▶" : "🎧"}</span>
               </button>
-            )}
-            {it.finished === 1 && (
-              <button className="btn ghost small" onClick={() => void toggleWatched(it)}>
-                取消
-              </button>
-            )}
-          </li>
-        ))}
+              <div className="media-title">{g.title}</div>
+              <div className="media-tags">
+                {g.variants.map((v) => {
+                  const tag = variantOf(v.name);
+                  return (
+                    <button
+                      key={v.resourceId}
+                      className={"tag variant " + (tag?.cls ?? "") + (v.finished ? " done" : "")}
+                      onClick={() => setPlaying(v)}
+                      title={v.name}
+                    >
+                      {tag?.label ?? "播放"}
+                      {v.finished ? " ✓" : ""}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="media-foot">
+                {allWatched ? (
+                  <span className="tag ok">已全部{kind === "video" ? "看" : "听"}</span>
+                ) : (
+                  <span className="saved-hint">
+                    {g.finished}/{g.variants.length} 已{kind === "video" ? "看" : "听"}
+                  </span>
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ul>
 
-      {items.length === 0 && <div className="empty">这个分类下没有内容</div>}
+      {groups.length === 0 && <div className="empty">这个分类下没有内容</div>}
 
       {/* 播放器 */}
       {playing && (
         <div className="player-mask" onClick={() => setPlaying(null)}>
           <div className="player-box" onClick={(e) => e.stopPropagation()}>
             <div className="player-head">
-              <b>{displayName(playing.name)}</b>
+              <b>{normalizeMediaTitle(playing.name)}</b>
+              <span className="saved-hint">{variantOf(playing.name)?.label ?? ""}</span>
               <button className="btn ghost" onClick={() => setPlaying(null)}>
                 关闭
               </button>
@@ -204,11 +248,7 @@ export default function MediaView({ kind }: { kind: "video" | "audio" }) {
                 src={mediaUrl(playing.resourceId)}
                 controls
                 autoPlay
-                onEnded={() => {
-                  void toggleWatched(playing);
-                  const nx = nextEpisode();
-                  if (nx) window.setTimeout(() => setPlaying(nx), 1500);
-                }}
+                onEnded={() => void markWatched(playing)}
               />
             ) : (
               <audio
@@ -216,28 +256,27 @@ export default function MediaView({ kind }: { kind: "video" | "audio" }) {
                 src={mediaUrl(playing.resourceId)}
                 controls
                 autoPlay
-                onEnded={() => {
-                  void toggleWatched(playing);
-                  const nx = nextEpisode();
-                  if (nx) window.setTimeout(() => setPlaying(nx), 1500);
-                }}
+                onEnded={() => void markWatched(playing)}
               />
             )}
             <div className="player-foot">
               <span className="saved-hint">播放完自动标记为已{kind === "video" ? "看" : "听"}</span>
               <span className="spacer" />
-              {nextEpisode() && (
+              {nextVariant(playing) && (
                 <button
                   className="btn small"
                   onClick={() => {
-                    const nx = nextEpisode();
+                    const nx = nextVariant(playing);
                     if (nx) setPlaying(nx);
                   }}
                 >
-                  下一集 →
+                  下一个版本 →
                 </button>
               )}
-              <button className="btn primary small" onClick={() => void toggleWatched(playing)}>
+              <button
+                className="btn primary small"
+                onClick={() => void markWatched(playing, playing.finished === 0)}
+              >
                 {playing.finished ? "取消已" : "标记已"}
                 {kind === "video" ? "看" : "听"}
               </button>

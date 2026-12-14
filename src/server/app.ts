@@ -20,6 +20,7 @@ import { buildMediaCollections, buildMediaItems, markResourceProgress } from "./
 import { buildRecommendations } from "./recommend.ts";
 import { backupDatabase, listBackups } from "./backup.ts";
 import { getCover } from "./covers.ts";
+import { buildReadAlong } from "./readalong.ts";
 import { WebDavClient } from "./webdav.ts";
 import type { NasConfig } from "./webdav.ts";
 import { PLACEMENT_ITEMS, scorePlacement, saveAssessment, latestAssessment, buildAbility, buildLevelPath } from "./placement.ts";
@@ -978,6 +979,16 @@ export function createApp(opts: AppOptions): http.Server {
         const abs = resolveRecording(dataDir, row.rel_path);
         if (!abs) return sendJson(res, 404, { error: "recording unavailable" });
         return streamFile(req, res, abs, mimeOf(abs));
+      }
+
+      /* ---------------- 逐句跟读 ---------------- */
+
+      const mReadAlong = /^\/api\/items\/([^/]+)\/readalong$/.exec(p);
+      if (mReadAlong && method === "GET") {
+        const itemId = decodeURIComponent(mReadAlong[1]);
+        const data = buildReadAlong(db, mediaRoot, itemId, resolveAssetPath);
+        if (!data) return sendJson(res, 404, { error: "item not found" });
+        return sendJson(res, 200, data);
       }
 
       /* ---------------- 书封面 ---------------- */

@@ -268,6 +268,18 @@ export interface DueBook {
 
 /* ---------------- 动画 / 音频 ---------------- */
 
+
+/* ---------------- 逐句跟读 ---------------- */
+
+export interface ReadAlongPayload {
+  itemId: string;
+  title: string;
+  pages: number;
+  pdfAssetId: string | null;
+  audioAssetId: string | null;
+  segments: Array<{ page: number; from: number; to: number }>;
+  durationKnown: boolean;
+}
 export interface MediaCollection {
   id: string;
   name: string;
@@ -561,6 +573,7 @@ export const api = {
     req<{ next: { bookId: string; itemId: string; title: string; level: string } | null }>(
       "/api/shelf/next?itemId=" + encodeURIComponent(itemId)
     ),
+  readAlong: (itemId: string) => req<ReadAlongPayload>("/api/items/" + encodeURIComponent(itemId) + "/readalong"),
   shelfSummary: () => req<ShelfSummary>("/api/shelf/summary"),
   shelfBooks: (series: string, level: string, q?: string) => {
     const qs = new URLSearchParams({ series, level });

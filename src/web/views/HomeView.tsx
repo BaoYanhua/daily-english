@@ -77,8 +77,6 @@ function TaskCard({
         )}
       </div>
 
-      {task.reason && <div className="reason">{task.reason}</div>}
-
       <div className="hint">{task.hint}</div>
 
       {task.done ? (
