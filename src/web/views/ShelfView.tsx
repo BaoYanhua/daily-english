@@ -12,14 +12,19 @@ function coverHue(level: string | null): number {
 
 /** 书封：没有真实封面图，用级别配色 + 首字母做一个可识别的封面 */
 function BookCover({ title, level }: { title: string; level: string | null }) {
-  const hue = coverHue(level);
+  // 色相基调用级别定（同级别一眼认得出），再按书名微调 ±18，
+  // 否则一整屏都是同一个颜色，孩子分不出书。
+  const base = coverHue(level);
+  let h = 0;
+  for (let i = 0; i < title.length; i++) h = (h * 31 + title.charCodeAt(i)) % 36;
+  const hue = (base + h - 18 + 360) % 360;
   const initial = (title.replace(/[^A-Za-z0-9]/g, "")[0] ?? "?").toUpperCase();
   return (
     <div
       className="cover"
       style={{
         background:
-          "linear-gradient(150deg, hsl(" + hue + " 70% 66%), hsl(" + ((hue + 42) % 360) + " 62% 44%))",
+          "linear-gradient(150deg, hsl(" + hue + " 68% 68%), hsl(" + ((hue + 28) % 360) + " 60% 46%))",
       }}
     >
       <span className="cover-letter">{initial}</span>

@@ -237,29 +237,6 @@ export default function HomeView({
       {today && (today.goals || today.week) && (
         <div className="goal-strip">
           {today.week && (
-            <span>
-              本周 <b>{today.week.days}</b> / {today.goals?.weeklyDays ?? 5} 天
-              <i className="goal-bar">
-                <em
-                  style={{
-                    width:
-                      Math.min(
-                        100,
-                        Math.round((today.week.days / Math.max(1, today.goals?.weeklyDays ?? 5)) * 100)
-                      ) + "%",
-                  }}
-                />
-              </i>
-            </span>
-          )}
-          {today.week && <span>累计 {today.week.minutes} 分钟</span>}
-          {today.stats && <span>连续 {today.stats.streak} 天</span>}
-        </div>
-      )}
-
-      {today && (today.goals || today.week) && (
-        <div className="goal-strip">
-          {today.week && (
             <span className="goal-item">
               本周 <b>{today.week.days}</b> / {today.goals?.weeklyDays ?? 5} 天
               <i className="goal-bar">
