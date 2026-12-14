@@ -50,6 +50,10 @@ export interface TodayTask {
   stars: number;
   target: TodayTarget | null;
   levelFallback: boolean;
+  /** 这项任务要去哪个菜单做 */
+  link?: "phonics" | "sight" | null;
+  /** 为什么推荐这本 */
+  reason?: string | null;
 }
 
 export interface TodayStats {
@@ -70,6 +74,8 @@ export interface TodayPayload {
   recommend?: RecommendPayload;
   /** 家长设的周目标 */
   goals?: { weeklyDays: number; dailyMinutes: number };
+  /** 今天该复习的书 */
+  review?: DueBook[];
   /** 最近 7 天的完成情况 */
   week?: { days: number; minutes: number; strip: Array<{ date: string; done: boolean }> };
 }
@@ -247,6 +253,17 @@ export interface ShelfBooksPayload {
   books: ShelfBookRow[];
   total: number;
   finished: number;
+}
+
+
+export interface DueBook {
+  bookId: string;
+  itemId: string;
+  title: string;
+  level: string;
+  seriesId: string;
+  readCount: number;
+  dueDays: number;
 }
 
 /* ---------------- 动画 / 音频 ---------------- */
@@ -609,7 +626,8 @@ export const api = {
     itemId: string;
     position: number;
     finished?: boolean;
-    countPlay?: boolean;
+      countPlay?: boolean;
+      forcePlay?: boolean;
     childId?: string;
     keepalive?: boolean;
   }) => {

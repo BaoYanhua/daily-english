@@ -13,22 +13,30 @@ interface Props {
   onOpenMap: () => void;
   onToggle: (taskId: string, done: boolean) => void;
   onRetry: () => void;
+  /** 跳到指定菜单（拼读闯关 / 高频词） */
+  onNavigate: (tab: "phonics" | "sight") => void;
 }
 
-const MANUAL_TASKS = new Set(["phonics", "sight"]);
+/** 这些任务没有具体书目，点一下跳到对应菜单去做，做完自动勾上 */
+const LINK_TASKS: Record<string, { tab: "phonics" | "sight"; go: string }> = {
+  phonics: { tab: "phonics", go: "去拼读闯关" },
+  sight: { tab: "sight", go: "去学高频词" },
+};
 
 function TaskCard({
   task,
   onOpen,
   onToggle,
+  onNavigate,
 }: {
   task: TodayTask;
   onOpen: () => void;
   onToggle: () => void;
+  onNavigate: (tab: "phonics" | "sight") => void;
 }) {
-  const manual = MANUAL_TASKS.has(task.id);
+  const link = LINK_TASKS[task.id] ?? null;
   const hasTarget = !!task.target;
-  const canClick = hasTarget || manual;
+  const canClick = hasTarget || !!link;
 
   return (
     <div
@@ -39,12 +47,13 @@ function TaskCard({
       onClick={() => {
         if (!canClick) return;
         if (hasTarget) onOpen();
-        else onToggle();
+        else if (link) onNavigate(link.tab);
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          if (canClick) (hasTarget ? onOpen() : onToggle());
+          if (hasTarget) onOpen();
+          else if (link) onNavigate(link.tab);
         }
       }}
       style={{ cursor: canClick ? "pointer" : "not-allowed" }}
@@ -61,18 +70,24 @@ function TaskCard({
             {task.target.title}
             {task.levelFallback && task.target.level ? <span className="badge">{task.target.level}</span> : null}
           </>
-        ) : manual ? (
-          "点一下即算完成"
+        ) : link ? (
+          link.go
         ) : (
           "素材库里还没有对应的内容"
         )}
       </div>
+
+      {task.reason && <div className="reason">{task.reason}</div>}
 
       <div className="hint">{task.hint}</div>
 
       {task.done ? (
         <span className="check" aria-label="已完成">
           ✓
+        </span>
+      ) : link ? (
+        <span className="check go" title="去对应菜单完成，完成会自动勾上">
+          →
         </span>
       ) : (
         canClick && (
@@ -133,6 +148,7 @@ export default function HomeView({
   onOpenMap,
   onToggle,
   onRetry,
+  onNavigate,
 }: Props) {
   const [celebrate, setCelebrate] = useState(false);
   const wasAllDone = useRef(false);
@@ -230,6 +246,7 @@ export default function HomeView({
             task={t}
             onOpen={() => t.target && onOpenItem(t.target.itemId)}
             onToggle={() => onToggle(t.id, !t.done)}
+            onNavigate={onNavigate}
           />
         ))}
       </div>
@@ -268,6 +285,29 @@ export default function HomeView({
           )}
           {today.stats && <span className="goal-item">连续 {today.stats.streak} 天</span>}
         </div>
+      )}
+
+      {today?.review && today.review.length > 0 && (
+        <section style={{ marginTop: 16 }}>
+          <h2 className="sec-title">
+            该复习了
+            <span className="saved-hint" style={{ fontWeight: 400 }}>
+              读完隔 2 / 4 / 7 / 15 天回来过一遍，读满 3 遍或标已掌握就不用再复习
+            </span>
+          </h2>
+          <ul className="review-list">
+            {today.review.map((b) => (
+              <li key={b.bookId}>
+                <button className="review-item" onClick={() => onOpenItem(b.itemId)}>
+                  <span className="review-title">{b.title}</span>
+                  <span className="tag lv">{b.level}</span>
+                  <span className="tag warm">逾期 {b.dueDays} 天</span>
+                  <span className="saved-hint">已读 {b.readCount} 遍</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {today?.recommend && today.recommend.series.length > 0 && (

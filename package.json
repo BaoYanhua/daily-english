@@ -14,7 +14,7 @@
     "build": "vite build",
     "start": "node src/server/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node test/range.test.ts && node test/paths.test.ts && node test/parse.test.ts && node test/scan.test.ts && node test/today.test.ts && node test/resources.test.ts && node test/ux.test.ts && node test/browse.test.ts && node test/collections.test.ts && node test/razpack.test.ts && node test/books.test.ts && node test/learn.test.ts && node test/placement.test.ts && node test/app.test.ts",
+    "test": "node test/range.test.ts && node test/paths.test.ts && node test/parse.test.ts && node test/scan.test.ts && node test/today.test.ts && node test/resources.test.ts && node test/cover.test.ts && node test/ux.test.ts && node test/browse.test.ts && node test/collections.test.ts && node test/razpack.test.ts && node test/books.test.ts && node test/learn.test.ts && node test/placement.test.ts && node test/app.test.ts",
     "scan": "node scripts/scan.ts --dir media --commit"
   },
   "dependencies": {

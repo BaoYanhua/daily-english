@@ -12,11 +12,12 @@ import PlacementView from "./views/PlacementView.tsx";
 import MaterialsView from "./views/MaterialsView.tsx";
 import MediaView from "./views/MediaView.tsx";
 import ErrorBoundary from "./components/ErrorBoundary.tsx";
+import SightView from "./views/SightView.tsx";
 import GrowthView from "./views/GrowthView.tsx";
 import ItemView from "./views/ItemView.tsx";
 
 type Tab =
-  | "today" | "shelf" | "cartoon" | "audio" | "phonics"
+  | "today" | "shelf" | "cartoon" | "audio" | "phonics" | "sight"
   | "vault" | "materials"
   | "catalog" | "map" | "logs" | "settings";
 type View = { t: "tab"; tab: Tab; sub?: string } | { t: "item"; itemId: string };
@@ -30,6 +31,7 @@ const MENU_GROUPS: Array<{ label: string; items: Array<{ id: Tab; icon: string; 
       { id: "cartoon", icon: "📺", label: "动画" },
       { id: "audio", icon: "🎧", label: "音频" },
       { id: "phonics", icon: "🔤", label: "拼读闯关" },
+      { id: "sight", icon: "✨", label: "高频词" },
     ],
   },
   {
@@ -223,10 +225,13 @@ export default function App() {
             onOpenMap={() => goTab("map")}
             onToggle={(taskId, done) => void toggle(taskId, done)}
             onRetry={() => void loadToday()}
+            onNavigate={goTab}
           />
         )}
 
         {view.t === "tab" && view.tab === "cartoon" && <MediaView kind="video" />}
+
+        {view.t === "tab" && view.tab === "sight" && <SightView />}
 
         {view.t === "tab" && view.tab === "audio" && <MediaView kind="audio" />}
 

@@ -10,8 +10,20 @@ function coverHue(level: string | null): number {
   return h;
 }
 
-/** 书封：没有真实封面图，用级别配色 + 首字母做一个可识别的封面 */
-function BookCover({ title, level }: { title: string; level: string | null }) {
+/**
+ * 书封：优先用从 PDF 首页抠出来的真实封面（/covers/:itemId），
+ * 拿不到就退回「级别配色 + 首字母」的生成封面。
+ */
+function BookCover({
+  title,
+  level,
+  itemId,
+}: {
+  title: string;
+  level: string | null;
+  itemId?: string;
+}) {
+  const [imgOk, setImgOk] = useState(true);
   // 色相基调用级别定（同级别一眼认得出），再按书名微调 ±18，
   // 否则一整屏都是同一个颜色，孩子分不出书。
   const base = coverHue(level);
@@ -19,6 +31,7 @@ function BookCover({ title, level }: { title: string; level: string | null }) {
   for (let i = 0; i < title.length; i++) h = (h * 31 + title.charCodeAt(i)) % 36;
   const hue = (base + h - 18 + 360) % 360;
   const initial = (title.replace(/[^A-Za-z0-9]/g, "")[0] ?? "?").toUpperCase();
+  const hasReal = itemId && imgOk;
   return (
     <div
       className="cover"
@@ -27,7 +40,17 @@ function BookCover({ title, level }: { title: string; level: string | null }) {
           "linear-gradient(150deg, hsl(" + hue + " 68% 68%), hsl(" + ((hue + 28) % 360) + " 60% 46%))",
       }}
     >
-      <span className="cover-letter">{initial}</span>
+      {hasReal ? (
+        <img
+          className="cover-img"
+          src={"/covers/" + encodeURIComponent(itemId!)}
+          alt=""
+          loading="lazy"
+          onError={() => setImgOk(false)}
+        />
+      ) : (
+        <span className="cover-letter">{initial}</span>
+      )}
       <span className="cover-level">{level ?? ""}</span>
     </div>
   );
@@ -62,6 +85,7 @@ export default function ShelfView({
   const [loading, setLoading] = useState(false);
   const [q, setQ] = useState("");
   const [search, setSearch] = useState<ShelfBooksPayload | null>(null);
+  const [refresh, setRefresh] = useState(0);
 
   /* 载入总览 */
   useEffect(() => {
@@ -107,7 +131,7 @@ export default function ShelfView({
     return () => {
       alive = false;
     };
-  }, [series, level]);
+  }, [series, level, refresh]);
 
   // 搜索：跨级别查，输入停止 300ms 再发请求
   useEffect(() => {
@@ -128,6 +152,16 @@ export default function ShelfView({
       window.clearTimeout(t);
     };
   }, [q, series]);
+
+  /** 标记已掌握：不再进复习队列 */
+  async function markMastered(bookId: string) {
+    try {
+      await api.setMastered(bookId, true);
+      setRefresh((x) => x + 1);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   const currentLevelInfo = series?.levels.find((l) => l.level === level);
   const nextUnread = useMemo(() => data?.books.find((b) => b.finished === 0) ?? null, [data]);
@@ -238,7 +272,7 @@ export default function ShelfView({
                   if (e.key === "Enter" || e.key === " ") onOpenItem?.(b.itemId);
                 }}
               >
-                <BookCover title={b.title} level={b.level} />
+                <BookCover title={b.title} level={b.level} itemId={b.itemId} />
                 <div className="book-title">{b.title}</div>
                 <div className="book-meta">
                   <span className="tag lv">{b.level}</span>
@@ -271,10 +305,19 @@ export default function ShelfView({
                       if (e.key === "Enter" || e.key === " ") onOpenItem?.(b.itemId);
                     }}
                   >
-                    <BookCover title={b.title} level={b.level} />
+                    <BookCover title={b.title} level={b.level} itemId={b.itemId} />
                     <div className="book-title">{b.title}</div>
                     <div className="book-meta">
                       <span className="tag warm">逾期 {b.dueDays} 天</span>
+                      <button
+                        className="link-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void markMastered(b.bookId);
+                        }}
+                      >
+                        已掌握
+                      </button>
                     </div>
                   </li>
                 ))}
@@ -294,7 +337,7 @@ export default function ShelfView({
                   if (e.key === "Enter" || e.key === " ") onOpenItem?.(b.itemId);
                 }}
               >
-                <BookCover title={b.title} level={b.level} />
+                <BookCover title={b.title} level={b.level} itemId={b.itemId} />
                 <div className="book-title">{b.title}</div>
                 <div className="book-meta">
                   {b.finished ? (
@@ -302,6 +345,19 @@ export default function ShelfView({
                   ) : (
                     <span className="tag">还没读</span>
                   )}
+                  {b.mastered ? (
+                    <span className="tag lv">已掌握</span>
+                  ) : b.finished ? (
+                    <button
+                      className="link-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void markMastered(b.bookId);
+                      }}
+                    >
+                      标记已掌握
+                    </button>
+                  ) : null}
                   {b.dueDays !== null && <span className="due-text">逾期 {b.dueDays} 天</span>}
                 </div>
               </li>

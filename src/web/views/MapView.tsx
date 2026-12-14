@@ -45,7 +45,6 @@ const TABS = [
   { id: "audio", label: "音频" },
   { id: "ebook", label: "电子资源" },
   { id: "sites", label: "免费站点" },
-  { id: "sight", label: "高频词" },
   { id: "route", label: "听力路线" },
   { id: "tips", label: "家长锦囊" },
 ] as const;
@@ -165,29 +164,6 @@ export default function MapView({ initialTab }: { initialTab?: string }) {
               </article>
             ))}
           </div>
-        </section>
-      )}
-
-      {tab === "sight" && (
-        <section className="vault-block">
-          <h2 className="sec-title">Dolch 高频词（92 个）</h2>
-          <p className="saved-hint" style={{ marginTop: -4 }}>
-            点词可以发音。高频词不要求拼写，看到能读出来、听到能认出来即可。
-          </p>
-          {[DATA.sight.prePrimer, DATA.sight.primer].map((g) => (
-            <div key={g.name} style={{ marginBottom: 18 }}>
-              <h3 className="sec-title" style={{ fontSize: 14 }}>
-                {g.name}
-              </h3>
-              <div className="word-grid">
-                {g.words.map((w) => (
-                  <button key={w} className="word" onClick={() => speak(w)}>
-                    {w}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
         </section>
       )}
 

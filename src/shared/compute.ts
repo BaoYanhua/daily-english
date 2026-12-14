@@ -193,6 +193,26 @@ function pickBest(
   return scored[0].i;
 }
 
+/**
+ * 给家长解释「为什么推荐这本」。
+ * 之前只有书名，家长不知道是复习还是新书、是不是降级了。
+ */
+function reasonFor(
+  task: string,
+  item: ItemLite,
+  childLevel: string | null,
+  childBand: Band | null
+): string {
+  const band = bandOf(item.level);
+  const dist = levelDistance(childBand, band);
+
+  if (item.finished === 1) return "复习：以前读过，今天再过一遍";
+  if (dist === 0) return "新书：和你现在的 " + (childLevel ?? "当前") + " 级正好匹配";
+  if (dist === 1) return "新书：相邻级别，稍微有点挑战";
+  if (task === "video") return "看动画：这套适合当前难度";
+  return "新书：从库里挑的";
+}
+
 const isBook = (i: ItemLite) => i.hasVideo === 0;
 const isVideo = (i: ItemLite) => i.hasVideo === 1;
 
@@ -209,6 +229,10 @@ export interface TodayTask {
   stars: number;
   target: { itemId: string; title: string; assetId: string | null; level: string | null } | null;
   levelFallback: boolean;
+  /** 这项任务要去哪个菜单做（拼读、高频词没有具体书目，靠这个导航） */
+  link: "phonics" | "sight" | null;
+  /** 为什么推荐这本书（家长看得懂的说明） */
+  reason?: string | null;
 }
 
 export interface TodayPayload {
@@ -295,6 +319,8 @@ export function buildToday(
       completedAt: r?.completed_at ?? null,
       stars: r?.stars ?? 0,
       target: it ? { itemId: it.id, title: it.title, assetId: it.assetId, level: it.level } : null,
+      link: t.id === "phonics" ? "phonics" : t.id === "sight" ? "sight" : null,
+      reason: it ? reasonFor(t.id, it, level, childBand) : null,
       levelFallback: !!(it && level && it.level && bandOf(it.level) && childBand
         ? levelDistance(childBand, bandOf(it.level)) > 0
         : false),

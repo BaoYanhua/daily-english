@@ -138,9 +138,11 @@ export function buildMediaItems(
     params.push(opts.collection);
   }
   if (opts.group) {
-    // 按「/分组名/」精确匹配一段，避免误匹配同名的其它路径
-    where.push("(r.rel_path LIKE ? OR r.rel_path LIKE ?)");
-    params.push("%/" + opts.group + "/%", opts.group + "/%");
+    // 分组可能是「级别」（牛津树 ORT 1、Cocomelon 主题 01），
+    // 也可能是子目录名（动物王国的 中文字幕版）。两种都要支持，
+    // 否则点进子分类会是空的。
+    where.push("(r.collection_level = ? OR r.rel_path LIKE ? OR r.rel_path LIKE ?)");
+    params.push(opts.group, "%/" + opts.group + "/%", opts.group + "/%");
   }
 
   const clause = where.join(" AND ");

@@ -247,7 +247,9 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
   const lastPos = useRef(0);
   const lastDur = useRef(0);
   const startedAt = useRef<number>(Date.now());
-  const reportRef = useRef<((pos: number, dur: number, finished?: boolean, keepalive?: boolean) => void) | null>(null);
+  const reportRef = useRef<
+    ((pos: number, dur: number, finished?: boolean, keepalive?: boolean, forcePlay?: boolean) => void) | null
+  >(null);
 
   useEffect(() => {
     let alive = true;
@@ -282,11 +284,12 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
   }, [itemId]);
 
   // 报告函数（放 ref 里，供卸载时调用）
-  reportRef.current = (pos, dur, finished = false, keepalive = false) => {
+  reportRef.current = (pos, dur, finished = false, keepalive = false, forcePlay = false) => {
     if (!detail) return;
     lastPos.current = pos;
     lastDur.current = dur;
-    const countPlay = !counted.current;
+    // 点「标记读完」是明确的读完动作，每次都要算又读了一遍
+    const countPlay = forcePlay || !counted.current;
     counted.current = true;
     const done = finished || (dur > 0 && pos / dur > 0.95);
     api
@@ -295,6 +298,7 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
         position: pos,
         finished: done,
         countPlay,
+        forcePlay,
         childId: detail.childId,
         keepalive,
       })
@@ -384,9 +388,9 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
           asset={current}
           startAt={startAt}
           onTick={onTick}
-          onFinished={(pos, dur) => reportRef.current?.(pos, dur, true)}
+          onFinished={(pos, dur) => reportRef.current?.(pos, dur, true, false, true)}
           onMarkRead={() => {
-            reportRef.current?.(1, 0, true);
+            reportRef.current?.(1, 0, true, false, true);
             setJustFinished(true);
           }}
         />

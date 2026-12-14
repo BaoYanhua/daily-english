@@ -15,10 +15,11 @@ import { importV1 } from "./importV1.ts";
 import { buildCoverage } from "./coverage.ts";
 import { buildMaterials } from "./materials.ts";
 import { buildLibrary, buildCollections } from "./library.ts";
-import { buildShelfSummary, buildShelfBooksByLevel, nextBookAfter } from "./shelfBrowser.ts";
+import { buildShelfSummary, buildShelfBooksByLevel, nextBookAfter, buildDueBooks } from "./shelfBrowser.ts";
 import { buildMediaCollections, buildMediaItems, markResourceProgress } from "./mediaLibrary.ts";
 import { buildRecommendations } from "./recommend.ts";
 import { backupDatabase, listBackups } from "./backup.ts";
+import { getCover } from "./covers.ts";
 import { WebDavClient } from "./webdav.ts";
 import type { NasConfig } from "./webdav.ts";
 import { PLACEMENT_ITEMS, scorePlacement, saveAssessment, latestAssessment, buildAbility, buildLevelPath } from "./placement.ts";
@@ -172,7 +173,7 @@ async function proxyFromNas(
 }
 
 /** 按条目里有哪些载体，决定这次学习该勾哪个任务 */
-function taskForItem(db: DatabaseSync, itemId: string): "read" | "listen" | "watch" {
+function taskForItem(db: DatabaseSync, itemId: string): "read" | "listen" | "video" {
   const row = db
     .prepare(
       `SELECT
@@ -181,7 +182,7 @@ function taskForItem(db: DatabaseSync, itemId: string): "read" | "listen" | "wat
        FROM assets WHERE item_id = ?`
     )
     .get(itemId) as { v: number; a: number } | undefined;
-  if (row && Number(row.v) > 0) return "watch";
+  if (row && Number(row.v) > 0) return "video";
   if (row && Number(row.a) > 0) return "listen";
   return "read";
 }
@@ -339,7 +340,9 @@ export function createApp(opts: AppOptions): http.Server {
 
         const position = Math.max(0, Number(body.position ?? 0) || 0);
         const finished = body.finished ? 1 : 0;
-        const bump = body.countPlay ? 1 : 0;
+        // countPlay：本次访问第一次上报；forcePlay：用户明确点了「标记读完」，
+        // 不论这次是否已经计过，都算又读了一遍。
+        const bump = body.countPlay || body.forcePlay ? 1 : 0;
 
         db.prepare(
           `INSERT INTO progress (child_id, item_id, position, finished, play_count, updated_at)
@@ -539,7 +542,7 @@ export function createApp(opts: AppOptions): http.Server {
             const kind = db.prepare("SELECT kind FROM resources WHERE id = ?").get(id) as
               | { kind: string }
               | undefined;
-            autoTick(db, child.id, kind?.kind === "audio" ? "listen" : "watch");
+            autoTick(db, child.id, kind?.kind === "audio" ? "listen" : "video");
           }
           return sendJson(res, 200, { ok: true });
         } catch (e) {
@@ -657,7 +660,10 @@ export function createApp(opts: AppOptions): http.Server {
         const body = await readJson(req);
         const child = ensureChild(db, body.childId as string | undefined);
         try {
-          toggleStage(db, child.id, decodeURIComponent(mStage[1]), body.done !== false);
+          const stageDone = body.done !== false;
+          toggleStage(db, child.id, decodeURIComponent(mStage[1]), stageDone);
+          // 完成一个拼读阶段自动勾上「拼读 5 分钟」，不用手动点
+          if (stageDone) autoTick(db, child.id, "phonics");
           return sendJson(res, 200, buildPhonics(db, child.id));
         } catch (e) {
           return sendJson(res, 404, { error: (e as Error).message });
@@ -899,6 +905,7 @@ export function createApp(opts: AppOptions): http.Server {
           recommend: buildRecommendations(db, child.id, child.level),
           goals: getGoals(db),
           week: buildWeekProgress(db, child.id),
+          review: buildDueBooks(db, child.id),
         });
       }
 
@@ -971,6 +978,31 @@ export function createApp(opts: AppOptions): http.Server {
         const abs = resolveRecording(dataDir, row.rel_path);
         if (!abs) return sendJson(res, 404, { error: "recording unavailable" });
         return streamFile(req, res, abs, mimeOf(abs));
+      }
+
+      /* ---------------- 书封面 ---------------- */
+
+      const mCover = /^\/covers\/([^/]+)$/.exec(p);
+      if (mCover && method === "GET") {
+        const itemId = decodeURIComponent(mCover[1]);
+        try {
+          const cover = getCover(db, dataDir, mediaRoot, itemId, resolveAssetPath);
+          if (!cover) {
+            res.writeHead(404, { "Content-Type": "text/plain" });
+            res.end("no cover");
+            return;
+          }
+          res.writeHead(200, {
+            "Content-Type": cover.contentType,
+            "Content-Length": String(cover.data.length),
+            "Cache-Control": "public, max-age=86400",
+          });
+          res.end(cover.data);
+        } catch {
+          res.writeHead(404, { "Content-Type": "text/plain" });
+          res.end("no cover");
+        }
+        return;
       }
 
       /* ---------------- 媒体 ---------------- */

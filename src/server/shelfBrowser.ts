@@ -194,7 +194,7 @@ export function buildShelfBooksByLevel(
 
   const rows = db
     .prepare(
-      `SELECT b.id AS book_id, b.item_id, b.title, i.level, i.series_id,
+      `SELECT b.id AS book_id, b.item_id, b.title, i.level, i.series_id, b.mastered,
               COALESCE(p.play_count,0) AS play_count,
               COALESCE(p.finished,0) AS finished,
               p.updated_at AS last_read,
@@ -213,17 +213,21 @@ export function buildShelfBooksByLevel(
     title: string;
     level: string | null;
     series_id: string;
+    mastered: number;
     play_count: number;
     finished: number;
     last_read: string | null;
     days_since: number | null;
   }>;
 
-  const REVIEW_GAP = [1, 2, 4, 8, 16];
+  // 复习间隔：读完第 1/2/3/4 遍后，分别过 2/4/7/15 天再复习
+  const REVIEW_GAP = [2, 4, 7, 15];
   const books: ShelfBookRow[] = rows.map((r) => {
     let dueDays: number | null = null;
-    if (r.finished === 1 && r.days_since !== null && r.play_count < 3) {
-      const gap = REVIEW_GAP[Math.min(r.play_count, REVIEW_GAP.length - 1)] ?? 1;
+    // 已掌握的书不再进复习队列
+    if (r.finished === 1 && r.mastered === 0 && r.days_since !== null && r.play_count < 3) {
+      // 读完第 1 遍等 2 天、第 2 遍等 4 天、第 3 遍等 7 天、第 4 遍等 15 天
+      const gap = REVIEW_GAP[Math.min(Math.max(0, r.play_count - 1), REVIEW_GAP.length - 1)] ?? 2;
       if (r.days_since >= gap) dueDays = r.days_since - gap;
     }
     return {
@@ -234,7 +238,7 @@ export function buildShelfBooksByLevel(
       seriesId: r.series_id,
       readCount: r.play_count,
       finished: r.finished,
-      mastered: r.play_count >= 3 ? 1 : 0,
+      mastered: r.mastered === 1 || r.play_count >= 3 ? 1 : 0,
       lastRead: r.last_read,
       dueDays,
     };
@@ -346,4 +350,60 @@ export function nextBookAfter(
   }
 
   return null;
+}
+
+/**
+ * 今天该复习的书（跨系列）。
+ * 间隔 2/4/7/15 天，读满 3 遍或标记已掌握的就不再出现。
+ */
+export interface DueBook {
+  bookId: string;
+  itemId: string;
+  title: string;
+  level: string;
+  seriesId: string;
+  readCount: number;
+  dueDays: number;
+}
+
+export function buildDueBooks(db: DatabaseSync, childId: string, limit = 8): DueBook[] {
+  const rows = db
+    .prepare(
+      `SELECT b.id AS book_id, b.item_id, b.title, i.level, i.series_id, b.mastered,
+              COALESCE(p.play_count, 0) AS play_count,
+              COALESCE(p.finished, 0) AS finished,
+              CAST(julianday('now','localtime') - julianday(p.updated_at) AS INTEGER) AS days_since
+         FROM books b
+         JOIN items i ON i.id = b.item_id
+         JOIN progress p ON p.item_id = b.item_id AND p.child_id = ?
+        WHERE b.child_id = ? AND p.finished = 1 AND b.mastered = 0 AND p.play_count < 3`
+    )
+    .all(childId, childId) as Array<{
+    book_id: string;
+    item_id: string;
+    title: string;
+    level: string | null;
+    series_id: string;
+    play_count: number;
+    days_since: number;
+  }>;
+
+  const GAP = [2, 4, 7, 15];
+  const out: DueBook[] = [];
+  for (const r of rows) {
+    const gap = GAP[Math.min(Math.max(0, r.play_count - 1), GAP.length - 1)] ?? 2;
+    if (r.days_since >= gap) {
+      out.push({
+        bookId: r.book_id,
+        itemId: r.item_id,
+        title: r.title,
+        level: r.level ?? "",
+        seriesId: r.series_id,
+        readCount: r.play_count,
+        dueDays: r.days_since - gap,
+      });
+    }
+  }
+  out.sort((a, b) => b.dueDays - a.dueDays);
+  return out.slice(0, limit);
 }
