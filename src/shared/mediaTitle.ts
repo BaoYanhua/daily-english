@@ -32,5 +32,8 @@ export function normalizeMediaTitle(name: string): string {
   // 去掉末尾的分集编号 (1)(2)
   s = s.replace(/[(（]\d+[)）]\s*$/, "");
 
+  // 「正课」「磨耳朵」有时出现在中间（199-before 正课(1)），也要去掉
+  s = s.replace(/[\s_-]*(正课|磨耳朵|跟读)[\s_-]*/g, " ");
+
   return s.replace(/\s+/g, " ").trim() || name;
 }

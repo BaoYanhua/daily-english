@@ -52,7 +52,10 @@ function groupOf(relPath: string, level: string | null): string {
   const parts = relPath.split("/").filter(Boolean);
   let i = 0;
   while (i < parts.length - 1 && CONTAINERS.has(parts[i])) i++;
-  return parts[i + 1] ?? parts[i] ?? "";
+  // 最后一段是文件名，不能当分组；只有「体系目录下还有子目录」才分组
+  const sub = parts[i + 1];
+  const isDir = i + 1 < parts.length - 1;
+  return isDir && sub ? sub : "";
 }
 
 export function buildMediaCollections(
