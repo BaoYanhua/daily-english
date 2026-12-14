@@ -41,12 +41,18 @@ export interface MediaCollectionsPayload {
 }
 
 /** 从路径里取「一级子目录」作为分组名 */
+/** 容器目录：这些不是体系本身，分组时要跳过 */
+const CONTAINERS = new Set(["英文动画", "RAZ 全套资源(含练习答案）"]);
+
 function groupOf(relPath: string, level: string | null): string {
   // 有级别的按级别分组（牛津树按阶、Cocomelon 按主题、OPW 按册）
   if (level) return level;
-  // 没级别的按一级子目录分组（动物王国分音频/英语字幕/中文字幕）
-  const parts = relPath.split("/");
-  return parts.length > 1 ? parts[1] : "";
+  // 没级别的按「体系目录下的一级子目录」分组
+  // 例如 英文动画/11-动物王国…/中文字幕 翻译版 动画/1.mp4 → 中文字幕 翻译版 动画
+  const parts = relPath.split("/").filter(Boolean);
+  let i = 0;
+  while (i < parts.length - 1 && CONTAINERS.has(parts[i])) i++;
+  return parts[i + 1] ?? parts[i] ?? "";
 }
 
 export function buildMediaCollections(
@@ -132,8 +138,9 @@ export function buildMediaItems(
     params.push(opts.collection);
   }
   if (opts.group) {
-    where.push("r.rel_path LIKE ?");
-    params.push("%/" + opts.group + "/%");
+    // 按「/分组名/」精确匹配一段，避免误匹配同名的其它路径
+    where.push("(r.rel_path LIKE ? OR r.rel_path LIKE ?)");
+    params.push("%/" + opts.group + "/%", opts.group + "/%");
   }
 
   const clause = where.join(" AND ");

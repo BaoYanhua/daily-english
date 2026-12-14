@@ -12,9 +12,12 @@ function mediaUrl(id: string): string {
   return "/resources/" + encodeURIComponent(id) + "/file";
 }
 
-/** 干净的显示名：去掉扩展名和多余空格 */
+/** 干净的显示名：去掉【】标记和多余空格；纯数字文件名显示成「第 N 集」 */
 function displayName(name: string): string {
-  return name.replace(/【[^】]*】/g, "").replace(/_+/g, " ").replace(/\s+/g, " ").trim() || name;
+  const cleaned = name.replace(/【[^】]*】/g, "").replace(/_+/g, " ").replace(/\s+/g, " ").trim();
+  if (!cleaned) return name;
+  if (/^\\d+$/.test(cleaned)) return "第 " + Number(cleaned) + " 集";
+  return cleaned;
 }
 
 export default function MediaView({ kind }: { kind: "video" | "audio" }) {
