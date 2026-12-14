@@ -86,12 +86,13 @@ export function buildRecommendations(
       return {
         r,
         lv,
-        // 同体系精确同级别最优；跨体系按难度接近程度
+        // 同体系精确同级别最优；差一级也算 0 分会让「RAZ A」和「RAZ B」并列，
+        // 再按标题排序就挑到低一级去了 —— 所以非精确匹配要加一档。
         key: sameSystem
           ? diff === childDiff
             ? 0
-            : difficultyDistance(childDiff, diff)
-          : 2 + difficultyDistance(childDiff, diff),
+            : 10 + difficultyDistance(childDiff, diff)
+          : 20 + difficultyDistance(childDiff, diff),
         diff,
       };
     });
