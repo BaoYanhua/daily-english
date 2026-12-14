@@ -15,7 +15,7 @@ import ItemView from "./views/ItemView.tsx";
 
 type Tab =
   | "today" | "shelf" | "phonics"
-  | "vault" | "practice" | "guide" | "assessment"
+  | "vault" | "materials"
   | "catalog" | "map" | "logs" | "settings";
 type View = { t: "tab"; tab: Tab; sub?: string } | { t: "item"; itemId: string };
 
@@ -32,9 +32,7 @@ const MENU_GROUPS: Array<{ label: string; items: Array<{ id: Tab; icon: string; 
     label: "配套资源",
     items: [
       { id: "vault", icon: "🗃️", label: "资料库" },
-      { id: "practice", icon: "✏️", label: "配套练习" },
-      { id: "guide", icon: "🧑‍🏫", label: "家长导读" },
-      { id: "assessment", icon: "🎯", label: "测评材料" },
+      { id: "materials", icon: "🎒", label: "配套材料" },
     ],
   },
   {
@@ -236,8 +234,8 @@ export default function App() {
           />
         )}
 
-        {view.t === "tab" && (view.tab === "practice" || view.tab === "guide" || view.tab === "assessment") && (
-          <MaterialsView kind={view.tab} />
+        {view.t === "tab" && view.tab === "materials" && (
+          <MaterialsView initialKind={view.sub as "practice" | "guide" | "assessment" | undefined} />
         )}
 
         {view.t === "tab" && view.tab === "map" && <MapView initialTab={view.sub} />}

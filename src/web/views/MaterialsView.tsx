@@ -21,7 +21,16 @@ const TITLES: Record<string, { title: string; hint: string }> = {
   },
 };
 
-export default function MaterialsView({ kind }: { kind: string }) {
+type MaterialTab = "practice" | "guide" | "assessment";
+
+const TABS: Array<{ id: MaterialTab; icon: string; label: string }> = [
+  { id: "practice", icon: "✏️", label: "配套练习" },
+  { id: "guide", icon: "🧑‍🏫", label: "家长导读" },
+  { id: "assessment", icon: "🎯", label: "测评材料" },
+];
+
+export default function MaterialsView({ initialKind }: { initialKind?: MaterialTab }) {
+  const [kind, setKind] = useState<MaterialTab>(initialKind ?? "practice");
   const [data, setData] = useState<MaterialsPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -30,6 +39,7 @@ export default function MaterialsView({ kind }: { kind: string }) {
   const [series, setSeries] = useState<string>("all");
 
   const meta = TITLES[kind] ?? { title: "配套资源", hint: "" };
+  void meta.title;
 
   useEffect(() => {
     api
@@ -66,7 +76,7 @@ export default function MaterialsView({ kind }: { kind: string }) {
   return (
     <>
       <div className="topbar">
-        <h1>{meta.title}</h1>
+        <h1>配套材料</h1>
         <span className="spacer" />
         <span className="pill">
           <b>{data.stats.books}</b> 本书
@@ -74,6 +84,14 @@ export default function MaterialsView({ kind }: { kind: string }) {
         <span className="pill">
           <b>{data.stats.files}</b> 个文件
         </span>
+      </div>
+
+      <div className="nav" style={{ marginBottom: 10 }}>
+        {TABS.map((t) => (
+          <button key={t.id} className={kind === t.id ? "on" : ""} onClick={() => setKind(t.id)}>
+            {t.icon} {t.label}
+          </button>
+        ))}
       </div>
 
       <p className="saved-hint" style={{ marginTop: -4 }}>

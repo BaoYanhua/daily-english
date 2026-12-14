@@ -241,7 +241,7 @@ export function importRazBooks(
     ? db.prepare(
         `INSERT INTO books (id, child_id, title, level, item_id, target_reads)
          SELECT ?, ?, ?, ?, ?, 3
-         WHERE NOT EXISTS (SELECT 1 FROM books WHERE child_id = ? AND title = ?)`
+         WHERE NOT EXISTS (SELECT 1 FROM books WHERE child_id = ? AND item_id = ?)`
       )
     : null;
 
@@ -266,7 +266,7 @@ export function importRazBooks(
 
       // 只有绘本正文（group=books）才进书架，测评材料不进
       if (bookStmt && childId && b.group === "books") {
-        bookStmt.run("bk_" + itemId, childId, b.title, b.level, itemId, childId, b.title);
+        bookStmt.run("bk_" + itemId, childId, b.title, b.level, itemId, childId, itemId);
         result.books++;
       }
     }

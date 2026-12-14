@@ -131,6 +131,42 @@ function serveStatic(
   streamFile(req, res, abs, mimeOf(abs));
 }
 
+/**
+ * 把极空间上的文件流式转发给浏览器，支持 Range（视频可拖动）。
+ * 放在顶层而不是 createApp 内部：多处路由要用，避免声明顺序问题。
+ */
+async function proxyFromNas(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  cfg: NasConfig,
+  remotePath: string,
+  mime: string
+): Promise<void> {
+  try {
+    const client = new WebDavClient(cfg);
+    const upstream = await client.get(remotePath, String(req.headers.range ?? "") || undefined);
+    const headers: Record<string, string> = {
+      "Content-Type": mime,
+      "Accept-Ranges": "bytes",
+      "Cache-Control": "private, max-age=3600",
+    };
+    for (const h of ["content-length", "content-range", "last-modified", "etag"]) {
+      const v = upstream.headers[h];
+      if (v) headers[h] = String(v);
+    }
+    res.writeHead(upstream.statusCode ?? 200, headers);
+    if (req.method === "HEAD") {
+      upstream.resume();
+      res.end();
+      return;
+    }
+    upstream.pipe(res);
+    upstream.on("error", () => res.destroy());
+  } catch (e) {
+    sendJson(res, 502, { error: "从极空间读取失败：" + (e as Error).message });
+  }
+}
+
 export function createApp(opts: AppOptions): http.Server {
   const { db, mediaRoot, dataDir, webDist, password, nas } = opts;
 
@@ -361,30 +397,7 @@ export function createApp(opts: AppOptions): http.Server {
 
         // NAS 远程文件：透传 Range，边下边发
         if (!nas) return sendJson(res, 503, { error: "NAS 未配置" });
-        try {
-          const client = new WebDavClient(nas);
-          const upstream = await client.get(file.remotePath, String(req.headers.range ?? "") || undefined);
-          const headers: Record<string, string> = {
-            "Content-Type": mimeOf(file.name),
-            "Accept-Ranges": "bytes",
-            "Cache-Control": "private, max-age=3600",
-          };
-          for (const h of ["content-length", "content-range", "last-modified", "etag"]) {
-            const v = upstream.headers[h];
-            if (v) headers[h] = String(v);
-          }
-          res.writeHead(upstream.statusCode ?? 200, headers);
-          if (method === "HEAD") {
-            upstream.resume();
-            res.end();
-            return;
-          }
-          upstream.pipe(res);
-          upstream.on("error", () => res.destroy());
-          return;
-        } catch (e) {
-          return sendJson(res, 502, { error: "从极空间读取失败：" + (e as Error).message });
-        }
+        return proxyFromNas(req, res, nas, file.remotePath, mimeOf(file.name));
       }
 
       /* ---------------- 书架（实体书 / 任意书） ---------------- */
@@ -797,10 +810,16 @@ export function createApp(opts: AppOptions): http.Server {
       const mMedia = /^\/media\/([^/]+)$/.exec(p);
       if (mMedia && (method === "GET" || method === "HEAD")) {
         const assetId = decodeURIComponent(mMedia[1]);
-        const row = db.prepare("SELECT rel_path, mime FROM assets WHERE id = ?").get(assetId) as
-          | { rel_path: string; mime: string }
+        const row = db.prepare("SELECT rel_path, mime, source FROM assets WHERE id = ?").get(assetId) as
+          | { rel_path: string; mime: string; source?: string | null }
           | undefined;
         if (!row) return sendJson(res, 404, { error: "asset not found" });
+
+        // 远程载体（极空间）：不下载，直接流式代理
+        if (row.source === "webdav") {
+          if (!nas) return sendJson(res, 503, { error: "NAS 未配置" });
+          return proxyFromNas(req, res, nas, row.rel_path, row.mime || mimeOf(row.rel_path));
+        }
 
         const abs = resolveAssetPath(mediaRoot, row.rel_path);
         if (!abs) return sendJson(res, 404, { error: "asset unavailable" });
