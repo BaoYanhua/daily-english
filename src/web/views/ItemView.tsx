@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { SyntheticEvent } from "react";
 import { api, mediaUrl, recordingUrl } from "../api.ts";
-import ReadAlong from "../components/ReadAlong.tsx";
+import BookView from "./BookView.tsx";
 import type { AssetRow, ItemDetail, RecordingRow } from "../api.ts";
 
 const REPORT_MS = 5000;
@@ -234,6 +234,15 @@ interface Props {
   onOpenItem?: (itemId: string) => void;
 }
 
+/** 资产标签：把内部 role 名翻成家长看得懂的话 */
+function assetLabel(a: { role: string; rel_path: string }): string {
+  if (a.role === "video") return /双语讲解|正课/.test(a.rel_path) ? "正课 · 双语讲解" : "视频";
+  if (a.role === "shadow") return "磨耳朵 · 纯英文";
+  if (a.role === "audio") return "音频";
+  if (a.role === "pdf") return "PDF";
+  return a.role;
+}
+
 export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
   const [detail, setDetail] = useState<ItemDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -242,7 +251,6 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
   const [hint, setHint] = useState<string | null>(null);
   const [nextBook, setNextBook] = useState<{ itemId: string; title: string; level: string } | null>(null);
   const [justFinished, setJustFinished] = useState(false);
-  const [mode, setMode] = useState<"normal" | "readalong">("normal");
 
   const counted = useRef(false);
   const lastAt = useRef(0);
@@ -261,7 +269,12 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
       .then((d) => {
         if (!alive) return;
         setDetail(d);
-        setActive(d.assets[0]?.id ?? null);
+        // 视频条目默认先播「正课 / 双语讲解」，不要一上来就播磨耳朵版
+        const def =
+          d.assets.find((a) => a.role === "video" && /正课|双语讲解/.test(a.rel_path)) ??
+          d.assets.find((a) => a.role === "video") ??
+          d.assets[0];
+        setActive(def?.id ?? null);
         counted.current = false;
         startedAt.current = Date.now();
         lastPos.current = d.progress?.position ?? 0;
@@ -269,7 +282,7 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
           d.progress && !d.progress.finished && d.progress.position > 3
             ? "上次看到 " + fmtTime(d.progress.position)
             : d.progress?.finished
-            ? "已读完"
+            ? (d.assets.some((a) => a.mime.startsWith("video/")) ? "已看完" : "已读完")
             : null
         );
       })
@@ -359,19 +372,18 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
 
   if (!detail) return <div className="empty">加载中…</div>;
 
-  // 逐句跟读模式：整页换成 ReadAlong
-  if (mode === "readalong") {
-    return <ReadAlong itemId={detail.item.id} onClose={() => setMode("normal")} />;
+  // 有正文 PDF 的书 → 走新的「听读 / 逐句跟读」书本页
+  const bookPdf =
+    detail.assets.find((a) => a.role === "book" && a.mime === "application/pdf") ??
+    detail.assets.find((a) => a.mime === "application/pdf");
+  if (bookPdf) {
+    return <BookView itemId={detail.item.id} onBack={onBack} onOpenItem={onOpenItem} />;
   }
 
   const current = detail.assets.find((a) => a.id === active) ?? null;
   const startAt = detail.progress?.position ?? 0;
   // 当前看的是视频时不给录音（对着动画片跟读没意义）
   const showRecorder = !current || !current.mime.startsWith("video/");
-  // 同时有 PDF 正文和音频，才能做逐句跟读
-  const hasPdf = detail.assets.some((a) => a.mime === "application/pdf");
-  const hasAudioAsset = detail.assets.some((a) => a.mime.startsWith("audio/"));
-  const canReadAlong = hasPdf && hasAudioAsset;
 
   return (
     <>
@@ -381,11 +393,6 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
         </button>
         <h2>{detail.item.title}</h2>
         <span className="pill">{detail.item.level ?? "未分级"}</span>
-        {canReadAlong && (
-          <button className="btn primary" onClick={() => setMode("readalong")}>
-            🎙️ 逐句跟读
-          </button>
-        )}
         {hint && <span className="saved-hint">{hint}</span>}
       </div>
 
@@ -396,7 +403,7 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
             className={"chip" + (a.id === active ? " on" : "")}
             onClick={() => setActive(a.id)}
           >
-            {a.role} · {a.rel_path.split(".").pop()}
+            {assetLabel(a)} · {a.rel_path.split(".").pop()}
           </button>
         ))}
       </div>

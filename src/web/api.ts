@@ -52,8 +52,8 @@ export interface TodayTask {
   levelFallback: boolean;
   /** 这项任务要去哪个菜单做 */
   link?: "phonics" | "sight" | null;
-  /** 为什么推荐这本 */
-  reason?: string | null;
+  /** 「读一本书」的三步进度；其它任务为空数组 */
+  steps?: Array<{ id: string; name: string; icon: string; done: boolean; doneAt: string | null }>;
 }
 
 export interface TodayStats {
@@ -280,6 +280,35 @@ export interface ReadAlongPayload {
   segments: Array<{ page: number; from: number; to: number }>;
   durationKnown: boolean;
 }
+
+/* ---------------- 一本书的听读包（句子 + 书页布局） ---------------- */
+
+export interface BookSentence {
+  idx: number;
+  page: number;
+  text: string;
+}
+
+export interface BookPageBox {
+  page: number;
+  pdfPage: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  rotate: number;
+}
+
+export interface BookPack {
+  itemId: string;
+  title: string;
+  level: string | null;
+  audioAssetId: string | null;
+  pdfAssetId: string | null;
+  sentences: BookSentence[];
+  pages: BookPageBox[];
+}
+
 export interface MediaCollection {
   id: string;
   name: string;
@@ -574,6 +603,7 @@ export const api = {
       "/api/shelf/next?itemId=" + encodeURIComponent(itemId)
     ),
   readAlong: (itemId: string) => req<ReadAlongPayload>("/api/items/" + encodeURIComponent(itemId) + "/readalong"),
+  bookPack: (itemId: string) => req<BookPack>("/api/items/" + encodeURIComponent(itemId) + "/bookpack"),
   shelfSummary: () => req<ShelfSummary>("/api/shelf/summary"),
   shelfBooks: (series: string, level: string, q?: string) => {
     const qs = new URLSearchParams({ series, level });
@@ -641,6 +671,8 @@ export const api = {
     finished?: boolean;
       countPlay?: boolean;
       forcePlay?: boolean;
+    /** 读一本书的步骤：listen / read / speak */
+    step?: "listen" | "read" | "speak";
     childId?: string;
     keepalive?: boolean;
   }) => {
@@ -774,4 +806,3 @@ export interface SightPayload {
   groups: Array<{ name: string; words: Array<{ w: string; known: boolean }> }>;
   stats: { total: number; known: number };
 }
-

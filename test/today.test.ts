@@ -10,6 +10,9 @@ import {
   buildToday,
   setTaskDone,
   autoTick,
+  markStep,
+  reconcileReadState,
+  doneSteps,
   starsForDate,
   streak,
   shiftDate,
@@ -194,11 +197,14 @@ test("完成：autoTick 能自动勾选，且不认识的任务被忽略", () =>
   const env = makeEnv();
   try {
     const child = ensureChild(env.db);
+    autoTick(env.db, child.id, "phonics", "2026-01-10");
+    // 合并之后 listen / speak 不再是独立任务，autoTick 应该忽略
     autoTick(env.db, child.id, "listen", "2026-01-10");
     autoTick(env.db, child.id, "nonsense", "2026-01-10");
 
     const today = buildToday(env.db, child.id, child.level, "2026-01-10");
-    assert.equal(today.tasks.find((t) => t.id === "listen")!.done, true);
+    assert.equal(today.tasks.find((t) => t.id === "phonics")!.done, true);
+    assert.equal(today.tasks.find((t) => t.id === "read")!.done, false);
     assert.equal(today.stats.done, 1);
   } finally {
     env.close();
@@ -279,3 +285,120 @@ test("日历：二月天数正确", () => {
     env.close();
   }
 });
+
+/* ---------------- 合并后：读一本书的三步 ---------------- */
+
+/** 造一本有音频的 RAZ 书 */
+function seedReadable(db: DatabaseSync, itemId = "it_readable") {
+  db.prepare(
+    "INSERT INTO items (id, series_id, title, seq, kind, level) VALUES (?, NULL, ?, 1, 'book', 'RAZ B')"
+  ).run(itemId, "Readable Book");
+  db.prepare(
+    "INSERT INTO assets (id, item_id, rel_path, mime, size_bytes, role) VALUES (?, ?, ?, 'audio/mpeg', 100, 'audio')"
+  ).run("as_a_" + itemId, itemId, "a.mp3");
+  db.prepare(
+    "INSERT INTO assets (id, item_id, rel_path, mime, size_bytes, role) VALUES (?, ?, ?, 'application/pdf', 100, 'book')"
+  ).run("as_b_" + itemId, itemId, "b.pdf");
+  return itemId;
+}
+
+test("读一本书：先听、再读、再跟读——三步齐了任务才完成", () => {
+  const env = makeEnv();
+  try {
+    const child = ensureChild(env.db);
+    const date = "2026-01-11";
+    const itemId = seedReadable(env.db);
+    ensureReadRow(env.db, child.id, date, itemId);
+
+    markStep(env.db, child.id, "read", "listen", itemId, date);
+    let today = buildToday(env.db, child.id, child.level, date);
+    let read = today.tasks.find((t) => t.id === "read")!;
+    assert.equal(read.steps.length, 3);
+    assert.equal(read.steps.filter((s) => s.done).length, 1);
+    assert.equal(read.done, false, "只听完不算完成");
+
+    markStep(env.db, child.id, "read", "read", itemId, date);
+    today = buildToday(env.db, child.id, child.level, date);
+    read = today.tasks.find((t) => t.id === "read")!;
+    assert.equal(read.done, false, "两步也不够");
+
+    markStep(env.db, child.id, "read", "speak", itemId, date);
+    today = buildToday(env.db, child.id, child.level, date);
+    read = today.tasks.find((t) => t.id === "read")!;
+    assert.equal(read.steps.every((s) => s.done), true);
+    assert.equal(read.done, true, "三步齐了自动完成");
+    assert.equal(today.stats.done, 1);
+  } finally {
+    env.close();
+  }
+});
+
+test("状态统一：今日任务打了勾，进度表也要变成已读", () => {
+  const env = makeEnv();
+  try {
+    const child = ensureChild(env.db);
+    const date = "2026-01-12";
+    const itemId = seedReadable(env.db, "it_unify");
+    ensureReadRow(env.db, child.id, date, itemId);
+    // 模拟老数据：任务打勾了，但 progress 里没有记录
+    setTaskDone(env.db, child.id, date, "read", true);
+    assert.equal(env.db.prepare("SELECT COUNT(*) AS n FROM progress WHERE item_id = ?").get(itemId)!.n, 0);
+
+    buildToday(env.db, child.id, child.level, date);
+
+    const p = env.db.prepare("SELECT finished FROM progress WHERE child_id = ? AND item_id = ?").get(child.id, itemId) as { finished: number };
+    assert.equal(p.finished, 1, "对齐后 progress.finished=1，书架才会显示已读");
+    assert.equal(doneSteps(env.db, child.id, date).size, 3, "老口径的读完 = 三步都做了");
+  } finally {
+    env.close();
+  }
+});
+
+test("状态统一：progress 今天读完 → 读一本书的 read 步骤自动补上", () => {
+  const env = makeEnv();
+  try {
+    const child = ensureChild(env.db);
+    const date = dateKey();
+    const itemId = seedReadable(env.db, "it_progress");
+    ensureReadRow(env.db, child.id, date, itemId);
+    env.db.prepare(
+      "INSERT INTO progress (child_id, item_id, position, finished, play_count, updated_at) VALUES (?, ?, 1, 1, 1, datetime('now','localtime'))"
+    ).run(child.id, itemId);
+
+    buildToday(env.db, child.id, child.level, date);
+    assert.equal(doneSteps(env.db, child.id, date).has("read"), true);
+  } finally {
+    env.close();
+  }
+});
+
+test("读一本书：没有音频的书只要求读一遍", () => {
+  const env = makeEnv();
+  try {
+    const child = ensureChild(env.db);
+    const date = "2026-01-13";
+    env.db.prepare(
+      "INSERT INTO items (id, series_id, title, seq, kind, level) VALUES ('it_noaudio', NULL, 'No Audio', 1, 'book', 'RAZ AA')"
+    ).run();
+    env.db.prepare(
+      "INSERT INTO assets (id, item_id, rel_path, mime, size_bytes, role) VALUES ('as_na', 'it_noaudio', 'n.pdf', 'application/pdf', 100, 'book')"
+    ).run();
+    ensureReadRow(env.db, child.id, date, "it_noaudio");
+
+    markStep(env.db, child.id, "read", "read", "it_noaudio", date);
+    const today = buildToday(env.db, child.id, child.level, date);
+    assert.equal(today.tasks.find((t) => t.id === "read")!.done, true);
+  } finally {
+    env.close();
+  }
+});
+
+/** 手动往 day_tasks 塞一行 read 任务（模拟当天已经选了这本书） */
+function ensureReadRow(db: DatabaseSync, childId: string, date: string, itemId: string) {
+  db.prepare(
+    "INSERT INTO day_tasks (child_id, date, task, done, item_id) VALUES (?, ?, 'read', 0, ?) ON CONFLICT(child_id, date, task) DO UPDATE SET item_id = excluded.item_id"
+  ).run(childId, date, itemId);
+  for (const t of ["phonics", "sight", "video"]) {
+    db.prepare("INSERT OR IGNORE INTO day_tasks (child_id, date, task, done) VALUES (?, ?, ?, 0)").run(childId, date, t);
+  }
+}

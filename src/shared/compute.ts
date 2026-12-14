@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { TASK_DEFS, ACTIVE_TASK_IDS, isActiveTask } from "./tasks.ts";
+import { TASK_DEFS, ACTIVE_TASK_IDS, isActiveTask, READ_STEPS } from "./tasks.ts";
 import type { TaskId } from "./types.ts";
 import { bandOf, levelDistance } from "./levels.ts";
 import type { Band } from "./levels.ts";
@@ -84,6 +84,122 @@ export function setTaskDone(
 export function autoTick(db: DatabaseSync, childId: string, task: string, date = dateKey()): void {
   if (!isActiveTask(task)) return;
   setTaskDone(db, childId, date, task, true);
+}
+
+/* ---------------- 「读一本书」的三个步骤 ---------------- */
+
+/**
+ * 记一步完成。
+ *
+ * 三步：listen（听一遍）/ read（看图读一遍）/ speak（跟读 2 句）。
+ * 每记一步就检查一次：三步齐了给「读一本书」打勾 + 星。
+ * 这是「任务打勾」的唯一写入路径，保证和 progress 口径一致。
+ */
+export function markStep(
+  db: DatabaseSync,
+  childId: string,
+  task: string,
+  step: string,
+  itemId: string | null = null,
+  date = dateKey()
+): void {
+  db.prepare(
+    `INSERT INTO task_steps (child_id, date, task, step, item_id, done_at)
+     VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))
+     ON CONFLICT(child_id, date, task, step) DO UPDATE SET
+       done_at = COALESCE(task_steps.done_at, excluded.done_at),
+       item_id = COALESCE(task_steps.item_id, excluded.item_id)`
+  ).run(childId, date, task, step, itemId);
+
+  if (task === "read") completeReadIfDone(db, childId, date);
+}
+
+/** 今天「读一本书」已经完成了哪几步 → step id 集合 */
+export function doneSteps(db: DatabaseSync, childId: string, date = dateKey()): Set<string> {
+  const rows = db
+    .prepare("SELECT step FROM task_steps WHERE child_id = ? AND date = ? AND task = 'read'")
+    .all(childId, date) as Array<{ step: string }>;
+  return new Set(rows.map((r) => r.step));
+}
+
+/** 这本书需要几步才算「读一本书」完成；没有音频的书只要求读一遍 */
+function requiredSteps(db: DatabaseSync, itemId: string | null): string[] {
+  if (!itemId) return ["read"];
+  const hasAudio = db
+    .prepare("SELECT 1 AS x FROM assets WHERE item_id = ? AND mime LIKE 'audio/%' LIMIT 1")
+    .get(itemId);
+  return hasAudio ? READ_STEPS.map((s) => s.id) : ["read"];
+}
+
+/** 三步齐了 → 给「读一本书」打勾 */
+export function completeReadIfDone(db: DatabaseSync, childId: string, date = dateKey()): boolean {
+  const row = db
+    .prepare("SELECT item_id, done FROM day_tasks WHERE child_id = ? AND date = ? AND task = 'read'")
+    .get(childId, date) as { item_id: string | null; done: number } | undefined;
+  if (!row || !row.item_id) return false;
+
+  const have = doneSteps(db, childId, date);
+  const need = requiredSteps(db, row.item_id);
+  const all = need.every((s) => have.has(s));
+  if (all && row.done !== 1) setTaskDone(db, childId, date, "read", true);
+  return all;
+}
+
+/**
+ * 状态对齐（每次读今日任务时跑一遍）。
+ *
+ * 以前 day_tasks / progress / books.mastered 三套各记各的，
+ * 会出现「今日任务打勾了、书架却说没读过」。现在以 progress 为真相做一次对齐：
+ *   - 今天读过（progress.finished=1）→ 补上 read 步骤
+ *   - 任务已打勾但 progress 没完成 → 补成已读（勾了就算读了）
+ *   - 老数据里 listen / speak 的勾选 → 映射成对应步骤
+ */
+export function reconcileReadState(db: DatabaseSync, childId: string, date = dateKey()): void {
+  const row = db
+    .prepare("SELECT item_id, done FROM day_tasks WHERE child_id = ? AND date = ? AND task = 'read'")
+    .get(childId, date) as { item_id: string | null; done: number } | undefined;
+
+  // 旧的两张任务卡（listen / speak）今天打过的勾，折成「读一本书」的步骤
+  const legacy = db
+    .prepare(
+      "SELECT task, done FROM day_tasks WHERE child_id = ? AND date = ? AND task IN ('listen','speak') AND done = 1"
+    )
+    .all(childId, date) as Array<{ task: string }>;
+  for (const l of legacy) {
+    db.prepare(
+      `INSERT OR IGNORE INTO task_steps (child_id, date, task, step, item_id, done_at)
+       VALUES (?, ?, 'read', ?, ?, datetime('now','localtime'))`
+    ).run(childId, date, l.task, row?.item_id ?? null);
+  }
+
+  if (!row || !row.item_id) return;
+  const itemId = row.item_id;
+  const p = db
+    .prepare("SELECT finished, updated_at FROM progress WHERE child_id = ? AND item_id = ?")
+    .get(childId, itemId) as { finished: number; updated_at: string } | undefined;
+
+  if (row.done === 1 && (!p || p.finished !== 1)) {
+    // 任务打了勾但进度没记——以勾为准，补上已读
+    db.prepare(
+      `INSERT INTO progress (child_id, item_id, position, finished, play_count, updated_at)
+       VALUES (?, ?, 1, 1, 1, datetime('now','localtime'))
+       ON CONFLICT(child_id, item_id) DO UPDATE SET finished = 1, updated_at = datetime('now','localtime')`
+    ).run(childId, itemId);
+    // 老口径的「读完」= 三步都做了，补齐，免得进度条看起来只走了一步
+    for (const step of READ_STEPS.map((s) => s.id)) {
+      db.prepare(
+        `INSERT OR IGNORE INTO task_steps (child_id, date, task, step, item_id, done_at)
+         VALUES (?, ?, 'read', ?, ?, datetime('now','localtime'))`
+      ).run(childId, date, step, itemId);
+    }
+  } else if (p && p.finished === 1 && String(p.updated_at).slice(0, 10) === date) {
+    db.prepare(
+      `INSERT OR IGNORE INTO task_steps (child_id, date, task, step, item_id, done_at)
+       VALUES (?, ?, 'read', 'read', ?, datetime('now','localtime'))`
+    ).run(childId, date, itemId);
+  }
+
+  completeReadIfDone(db, childId, date);
 }
 
 /* ---------------- 星星与连击 ---------------- */
@@ -218,6 +334,14 @@ const isVideo = (i: ItemLite) => i.hasVideo === 1;
 
 /* ---------------- 今日任务 ---------------- */
 
+export interface TodayStep {
+  id: string;
+  name: string;
+  icon: string;
+  done: boolean;
+  doneAt: string | null;
+}
+
 export interface TodayTask {
   id: TaskId;
   name: string;
@@ -231,8 +355,8 @@ export interface TodayTask {
   levelFallback: boolean;
   /** 这项任务要去哪个菜单做（拼读、高频词没有具体书目，靠这个导航） */
   link: "phonics" | "sight" | null;
-  /** 为什么推荐这本书（家长看得懂的说明） */
-  reason?: string | null;
+  /** 「读一本书」的三个步骤进度；其它任务为空数组 */
+  steps: TodayStep[];
 }
 
 export interface TodayPayload {
@@ -258,6 +382,9 @@ export function buildToday(
   level: string | null,
   date = dateKey()
 ): TodayPayload {
+  // 先把 day_tasks / progress 对齐（读一本书的三步 + 已读状态）
+  reconcileReadState(db, childId, date);
+
   let rows = readRows(db, childId, date);
   const items = loadItems(db, childId);
   const byId = new Map(items.map((i) => [i.id, i]));
@@ -269,22 +396,18 @@ export function buildToday(
     return !r || !r.item_id;
   };
 
-  const readPick = needsPick("read") ? pickBest(items, childBand, isBook) : null;
-  const listenPick = needsPick("listen")
-    ? pickBest(items, childBand, (i) => isBook(i) && i.hasAudio === 1) ?? readPick
-    : null;
-  const speakPick = needsPick("speak")
-    ? pickBest(items, childBand, (i) => (isBook(i) && i.hasAudio === 1) || i.hasVideo === 1)
+  // 「读一本书」要能听、能读、能跟读 → 优先选有音频的 RAZ 书
+  const readPick = needsPick("read")
+    ? pickBest(items, childBand, (i) => isBook(i) && i.hasAudio === 1) ??
+      pickBest(items, childBand, isBook)
     : null;
   const videoPick = needsPick("video") ? pickBest(items, childBand, isVideo) : null;
 
   const assignment: Record<string, string | null> = {
-    listen: listenPick?.id ?? null,
     read: readPick?.id ?? null,
     phonics: null, // 拼读没有具体条目，去「拼读闯关」做
-    speak: speakPick?.id ?? null,
     video: videoPick?.id ?? null,
-    sight: null, // 高频词没有具体条目，去「资源地图 → 高频词」做
+    sight: null, // 高频词没有具体条目，去「高频词」做
   };
 
   db.exec("BEGIN");
@@ -306,21 +429,35 @@ export function buildToday(
   rows = readRows(db, childId, date);
   const rowMap = new Map(rows.map((r) => [r.task, r]));
 
+  const stepsDone = doneSteps(db, childId, date);
+
   const tasks: TodayTask[] = TASK_DEFS.map((t) => {
     const r = rowMap.get(t.id);
     const it = r?.item_id ? byId.get(r.item_id) ?? null : null;
+    const steps: TodayStep[] =
+      t.id === "read" && it
+        ? READ_STEPS.map((s) => ({
+            id: s.id,
+            name: s.name,
+            icon: s.icon,
+            done: stepsDone.has(s.id),
+            doneAt: null,
+          }))
+        : [];
+    const stepDone = steps.length > 0 && steps.every((s) => s.done);
+    const done = steps.length > 0 ? stepDone : !!r?.done;
     return {
       id: t.id,
       name: t.name,
       icon: t.icon,
       minutes: t.minutes,
       hint: t.hint,
-      done: !!r?.done,
+      done,
       completedAt: r?.completed_at ?? null,
       stars: r?.stars ?? 0,
       target: it ? { itemId: it.id, title: it.title, assetId: it.assetId, level: it.level } : null,
       link: t.id === "phonics" ? "phonics" : t.id === "sight" ? "sight" : null,
-      reason: it ? reasonFor(t.id, it, level, childBand) : null,
+      steps,
       levelFallback: !!(it && level && it.level && bandOf(it.level) && childBand
         ? levelDistance(childBand, bandOf(it.level)) > 0
         : false),

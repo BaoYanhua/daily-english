@@ -209,3 +209,28 @@ export function updateChild(db: DatabaseSync, childId: string, input: ChildUpdat
     childId
   );
 }
+
+/* ---------------- 拼读：自动完成判定 ---------------- */
+
+/** 一个阶段认识满多少个词就算这一关过了（每天细水长流，不要求学完整个词表） */
+export const PHONICS_STAGE_NEED = 8;
+
+/** 这个拼读词属于哪个阶段 */
+export function phonicsStageOfWord(word: string): string | null {
+  for (const s of DATA.phonics) {
+    for (const g of s.groups) if (g.words.includes(word)) return s.id;
+  }
+  return null;
+}
+
+/** 某阶段已经认识了多少词 */
+export function countPhonicsKnown(db: DatabaseSync, childId: string, stageId: string): number {
+  const s = DATA.phonics.find((x) => x.id === stageId);
+  if (!s) return 0;
+  const all = s.groups.flatMap((g) => g.words);
+  const rows = db
+    .prepare("SELECT word FROM phonics_words WHERE child_id = ? AND known = 1")
+    .all(childId) as Array<{ word: string }>;
+  const set = new Set(rows.map((r) => r.word));
+  return all.filter((w) => set.has(w)).length;
+}

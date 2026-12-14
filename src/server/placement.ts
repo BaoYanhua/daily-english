@@ -192,8 +192,16 @@ export function buildAbility(db: DatabaseSync, childId: string): AbilityPayload 
     childId
   );
   const recordings = n("SELECT COUNT(*) AS n FROM recordings WHERE child_id = ?", childId);
-  const booksRead = n("SELECT COUNT(*) AS n FROM books WHERE child_id = ?", childId);
-  const mastered = n("SELECT COUNT(*) AS n FROM books WHERE child_id = ? AND mastered = 1", childId);
+  // 「读过」= progress.finished，不是 books 表的总行数
+  // （books 表是整架书 2618 本，以前拿它当读过的数量 → 阅读分永远 100）
+  const booksRead = n("SELECT COUNT(*) AS n FROM progress WHERE child_id = ? AND finished = 1", childId);
+  // 「已掌握」和书架同一个口径：手动标记 或 读满 3 遍
+  const mastered = n(
+    `SELECT COUNT(*) AS n FROM books b
+      WHERE b.child_id = ?
+        AND (b.mastered = 1 OR COALESCE((SELECT p.play_count FROM progress p WHERE p.child_id = b.child_id AND p.item_id = b.item_id), 0) >= 3)`,
+    childId
+  );
   const readMinutes = n(
     `SELECT COALESCE(SUM(minutes),0) AS n FROM sessions WHERE child_id = ? AND kind = 'read'`,
     childId

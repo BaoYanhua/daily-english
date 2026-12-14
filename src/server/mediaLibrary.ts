@@ -40,6 +40,31 @@ export interface MediaCollectionsPayload {
   totals: { collections: number; files: number; finished: number };
 }
 
+/* ---------------- RAZ 分级音频（来自书的语音资产） ---------------- */
+
+/**
+ * RAZ 的 1875 本朗读音频不在 resources 表里（它们是挂在书上的 asset），
+ * 所以「音频」菜单看不到。这里单独拼一个虚拟体系出来，
+ * 点进去直接跳到那本书的听读页（BookView）。
+ */
+export const RAZ_AUDIO_ID = "raz_audio";
+
+function razAudioRows(db: DatabaseSync, childId: string) {
+  return db
+    .prepare(
+      `SELECT i.id, i.title, i.level,
+              COALESCE(p.finished, 0) AS finished,
+              COALESCE(p.play_count, 0) AS play_count
+         FROM items i
+         JOIN series s ON s.id = i.series_id
+         LEFT JOIN progress p ON p.item_id = i.id AND p.child_id = ?
+        WHERE s.name = 'RAZ'
+          AND EXISTS (SELECT 1 FROM assets a WHERE a.item_id = i.id AND a.mime LIKE 'audio/%')
+        ORDER BY i.level, i.seq, i.title`
+    )
+    .all(childId) as Array<{ id: string; title: string; level: string | null; finished: number; play_count: number }>;
+}
+
 /** 从路径里取「一级子目录」作为分组名 */
 /** 容器目录：这些不是体系本身，分组时要跳过 */
 const CONTAINERS = new Set(["英文动画", "RAZ 全套资源(含练习答案）"]);
@@ -116,6 +141,29 @@ export function buildMediaCollections(
     }))
     .sort((a, b) => b.count - a.count);
 
+  // 音频菜单：把 RAZ 的分级朗读音频也挂进来（数据来自书的音频资产）
+  if (kind === "audio") {
+    const rows2 = razAudioRows(db, childId);
+    if (rows2.length) {
+      const gmap = new Map<string, { id: string; name: string; count: number; finished: number }>();
+      for (const r of rows2) {
+        const name = r.level ?? "未分级";
+        const g = gmap.get(name) ?? { id: name, name, count: 0, finished: 0 };
+        g.count++;
+        g.finished += r.finished ? 1 : 0;
+        gmap.set(name, g);
+      }
+      collections.push({
+        id: RAZ_AUDIO_ID,
+        name: "RAZ 分级音频",
+        category: "raz",
+        count: rows2.length,
+        finished: rows2.filter((r) => r.finished).length,
+        groups: [...gmap.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
+      });
+    }
+  }
+
   return {
     kind,
     collections,
@@ -133,6 +181,27 @@ export function buildMediaItems(
   kind: MediaKind,
   opts: { collection?: string | null; group?: string | null; limit?: number; offset?: number } = {}
 ): { items: MediaItem[]; total: number } {
+  // RAZ 分级音频：点进去跳到那本书的听读页
+  if (kind === "audio" && opts.collection === RAZ_AUDIO_ID) {
+    const all = razAudioRows(db, childId).filter((r) => !opts.group || (r.level ?? "未分级") === opts.group);
+    return {
+      total: all.length,
+      items: all.map((r) => ({
+        resourceId: r.id,
+        name: r.title,
+        relPath: "",
+        collection: RAZ_AUDIO_ID,
+        collectionName: "RAZ 分级音频",
+        level: r.level,
+        kind: "audio",
+        size: 0,
+        finished: r.finished,
+        playCount: r.play_count,
+        position: null,
+      })),
+    };
+  }
+
   const where: string[] = ["r.kind = ?", "r.collection IS NOT NULL"];
   const params: Array<string | number> = [kind];
 

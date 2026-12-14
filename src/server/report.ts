@@ -106,7 +106,7 @@ export function buildWeeklyReport(db: DatabaseSync, childId: string, childName: 
   if (week.totals.stars > 0) highlights.push("获得 " + week.totals.stars + " 颗星");
   if (totalMinutes > 0) highlights.push("累计学习 " + totalMinutes + " 分钟");
   if (week.streak > 0) highlights.push("连续打卡 " + week.streak + " 天");
-  if (ability.detail.read.books > 0) highlights.push("书架上有 " + ability.detail.read.books + " 本书");
+  if (ability.detail.read.books > 0) highlights.push("读了 " + ability.detail.read.books + " 本书");
   if (ability.detail.speak.recordings > 0)
     highlights.push("录了 " + ability.detail.speak.recordings + " 段跟读");
   if (ability.detail.phonics.stagesDone > 0)

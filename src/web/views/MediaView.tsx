@@ -3,6 +3,9 @@ import { api } from "../api.ts";
 import type { MediaCollection, MediaItem } from "../api.ts";
 import { normalizeMediaTitle } from "../../shared/mediaTitle.ts";
 
+/** 音频菜单里的 RAZ 分级音频：点进去是这本书的听读页（BookView） */
+const RAZ_AUDIO_ID = "raz_audio";
+
 function bytes(n: number): string {
   if (n >= 1024 ** 3) return (n / 1024 ** 3).toFixed(1) + "GB";
   if (n >= 1024 ** 2) return (n / 1024 ** 2).toFixed(0) + "MB";
@@ -13,20 +16,25 @@ function mediaUrl(id: string): string {
   return "/resources/" + encodeURIComponent(id) + "/file";
 }
 
-/** 版本标签：双语讲解 / 绘本有声剧 / 磨耳朵 / 正课 */
-const VARIANT_TAGS: Array<{ key: string; label: string; cls: string }> = [
-  { key: "双语讲解", label: "双语讲解", cls: "dual" },
-  { key: "绘本有声剧", label: "纯英文", cls: "pure" },
-  { key: "磨耳朵", label: "磨耳朵", cls: "pure" },
-  { key: "正课", label: "正课", cls: "dual" },
-];
+/**
+ * 版本归一：
+ *   「正课」「双语讲解」是同一个东西（双语讲解版）
+ *   「磨耳朵」「绘本有声剧」是同一个东西（纯英文版）
+ * 以前两套词混着显示，家长看不懂，这里统一成两种。
+ */
+const ORD = "①②③④⑤⑥⑦⑧⑨";
 
+function variantKey(name: string): "dual" | "pure" | "other" {
+  if (/双语讲解|正课/.test(name)) return "dual";
+  if (/磨耳朵|绘本有声剧|有声剧/.test(name)) return "pure";
+  return "other";
+}
+
+const KIND_LABEL: Record<string, string> = { dual: "双语讲解", pure: "纯英文", other: "播放" };
 
 function variantOf(name: string): { label: string; cls: string } | null {
-  for (const v of VARIANT_TAGS) {
-    if (name.includes(v.key)) return { label: v.label, cls: v.cls };
-  }
-  return null;
+  const k = variantKey(name);
+  return { label: KIND_LABEL[k], cls: k === "dual" ? "dual" : k === "pure" ? "pure" : "" };
 }
 
 interface MediaGroup {
@@ -89,6 +97,16 @@ export default function MediaView({ kind }: { kind: "video" | "audio" }) {
 
   const active = useMemo(() => collections?.find((c) => c.id === collection) ?? null, [collections, collection]);
   const groups = useMemo(() => groupItems(items), [items]);
+  const isRazAudio = collection === RAZ_AUDIO_ID;
+
+  /** 点卡片：RAZ 音频跳到书页；其它播视频/音频 */
+  function open(item: MediaItem) {
+    if (isRazAudio) {
+      window.location.hash = "#/item/" + encodeURIComponent(item.resourceId);
+      return;
+    }
+    setPlaying(item);
+  }
 
   async function markWatched(item: MediaItem, finished = true) {
     try {
@@ -192,24 +210,32 @@ export default function MediaView({ kind }: { kind: "video" | "audio" }) {
       <ul className="media-grid">
         {groups.map((g) => {
           const allWatched = g.finished >= g.variants.length;
-          const firstUnwatched = g.variants.find((v) => !v.finished) ?? g.variants[0];
+          // 默认先播「双语讲解 / 正课」，不要一上来就播磨耳朵版
+          const ordered = [...g.variants].sort(
+            (a, b) => (variantKey(a.name) === "dual" ? 0 : 1) - (variantKey(b.name) === "dual" ? 0 : 1)
+          );
+          const firstUnwatched = ordered.find((v) => !v.finished) ?? ordered[0];
           return (
             <li key={g.key} className={"media-card" + (allWatched ? " watched" : "")}>
-              <button className="media-cover" onClick={() => setPlaying(firstUnwatched)}>
+              <button className="media-cover" onClick={() => open(firstUnwatched)}>
                 <span className="media-play">{kind === "video" ? "▶" : "🎧"}</span>
               </button>
               <div className="media-title">{g.title}</div>
               <div className="media-tags">
                 {g.variants.map((v) => {
                   const tag = variantOf(v.name);
+                  const k = variantKey(v.name);
+                  const sameKind = g.variants.filter((x) => variantKey(x.name) === k);
+                  // 同一部有多集（同一种版本有多个文件）→ 加 ①② 序号区分
+                  const ord = sameKind.length > 1 ? ORD[sameKind.indexOf(v)] ?? "" : "";
                   return (
                     <button
                       key={v.resourceId}
                       className={"tag variant " + (tag?.cls ?? "") + (v.finished ? " done" : "")}
-                      onClick={() => setPlaying(v)}
+                      onClick={() => open(v)}
                       title={v.name}
                     >
-                      {tag?.label ?? "播放"}
+                      {(tag?.label ?? "播放") + ord}
                       {v.finished ? " ✓" : ""}
                     </button>
                   );

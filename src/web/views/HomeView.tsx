@@ -77,7 +77,18 @@ function TaskCard({
         )}
       </div>
 
-      <div className="hint">{task.hint}</div>
+      {task.steps && task.steps.length > 0 ? (
+        <div className="task-steps">
+          {task.steps.map((s, i) => (
+            <span key={s.id} className={"tstep" + (s.done ? " done" : "")}>
+              <i>{s.done ? "✓" : i + 1}</i>
+              {s.name}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <div className="hint">{task.hint}</div>
+      )}
 
       {task.done ? (
         <span className="check" aria-label="已完成">
@@ -87,20 +98,14 @@ function TaskCard({
         <span className="check go" title="去对应菜单完成，完成会自动勾上">
           →
         </span>
+      ) : task.steps && task.steps.length > 0 ? (
+        <span className="check go" title="在书里做完三步，自动打勾">
+          →
+        </span>
       ) : (
-        canClick && (
-          <button
-            className="check"
-            style={{ background: "#e6e8ee", color: "#7a8194" }}
-            title="标记完成"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggle();
-            }}
-          >
-            ✓
-          </button>
-        )
+        <span className="check go" title="去完成，做完自动勾上">
+          →
+        </span>
       )}
     </div>
   );
@@ -358,7 +363,9 @@ export default function HomeView({
         <button className="btn" onClick={onOpenMap}>
           去练高频词
         </button>
-        <span className="saved-hint">每天 6 项，做完大约 20 分钟</span>
+        <span className="saved-hint">
+          每天 {today?.tasks.length ?? 0} 项，做完大约 {today?.tasks.reduce((n, t) => n + t.minutes, 0) ?? 0} 分钟
+        </span>
       </div>
     </>
   );

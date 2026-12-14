@@ -13,10 +13,14 @@ function speak(text: string) {
   }
 }
 
+/** 一关认识满这么多词就算过 —— 和服务端 PHONICS_STAGE_NEED 一致 */
+const STAGE_NEED = 8;
+
 export default function PhonicsView() {
   const [data, setData] = useState<PhonicsPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
     api
@@ -28,33 +32,14 @@ export default function PhonicsView() {
   async function toggleWord(stageId: string, word: string, known: boolean) {
     speak(word);
     try {
-      await api.setPhonicsWord(word, !known);
-      setData((prev) => {
-        if (!prev) return prev;
-        const stages = prev.stages.map((s) => {
-          if (s.id !== stageId) return s;
-          const has = s.knownWords.includes(word);
-          return { ...s, knownWords: has ? s.knownWords.filter((w) => w !== word) : [...s.knownWords, word] };
-        });
-        const allWords = stages.flatMap((s) => s.groups.flatMap((g) => g.words));
-        const knownSet = new Set(stages.flatMap((s) => s.knownWords));
-        return {
-          stages,
-          stats: {
-            ...prev.stats,
-            words: allWords.length,
-            knownWords: allWords.filter((w) => knownSet.has(w)).length,
-          },
-        };
-      });
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
-  async function toggleStage(stageId: string, done: boolean) {
-    try {
-      setData(await api.toggleStage(stageId, done));
+      const r = (await api.setPhonicsWord(word, !known)) as { stageJustDone?: string | null; knownInStage?: number };
+      const fresh = await api.phonics();
+      setData(fresh);
+      if (r?.stageJustDone) {
+        const s = fresh.stages.find((x) => x.id === r.stageJustDone);
+        setToast("🎉 「" + (s?.name ?? "这一关") + "」过关了！（认识了 " + (r.knownInStage ?? STAGE_NEED) + " 个词）");
+        window.setTimeout(() => setToast(null), 4000);
+      }
     } catch (e) {
       setError((e as Error).message);
     }
@@ -77,12 +62,18 @@ export default function PhonicsView() {
       </div>
 
       <p className="saved-hint" style={{ marginTop: -6, marginBottom: 14 }}>
-        7 个阶段按顺序走：字母音 → CVC → 字母组合 → 长元音。点词会发音，点一下就记为"认识"。
+        7 个阶段按顺序走：字母音 → CVC → 字母组合 → 长元音。
+        点词听发音；会读、认得出来就点一下（再点一下取消）。
+        <b> 一关认识满 {STAGE_NEED} 个词自动过关</b>，不用手动点完成。
       </p>
+
+      {toast && <div className="banner ok">{toast}</div>}
 
       {data.stages.map((s, idx) => {
         const totalWords = s.groups.flatMap((g) => g.words).length;
+        const knownCount = s.knownWords.length;
         const isOpen = open === s.id;
+        const need = Math.max(0, STAGE_NEED - knownCount);
         return (
           <section className="vault-block" key={s.id}>
             <div className="row" style={{ alignItems: "center" }}>
@@ -93,17 +84,23 @@ export default function PhonicsView() {
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                   <b style={{ fontSize: 15 }}>{s.name}</b>
                   <span className="tag lv">{s.raz}</span>
-                  {s.done && <span className="tag" style={{ background: "#eafaf0", color: "#14743f" }}>已完成</span>}
+                  {s.done && <span className="tag" style={{ background: "#eafaf0", color: "#14743f" }}>已过关</span>}
                 </div>
                 <div className="saved-hint" style={{ marginTop: 2 }}>
                   {s.en} · 目标：{s.goal}
                 </div>
+                <div className="stage-progress">
+                  <div className="stage-bar">
+                    <i style={{ width: Math.min(100, (knownCount / STAGE_NEED) * 100) + "%" }} />
+                  </div>
+                  <span className="saved-hint">
+                    已认识 {knownCount} / {totalWords} 词
+                    {need > 0 ? " · 再认识 " + need + " 个过关" : " · 已达标"}
+                  </span>
+                </div>
               </div>
               <button className="btn ghost" onClick={() => setOpen(isOpen ? null : s.id)}>
                 {isOpen ? "收起" : "展开 " + totalWords + " 词"}
-              </button>
-              <button className={"btn" + (s.done ? " ghost" : " primary")} onClick={() => void toggleStage(s.id, !s.done)}>
-                {s.done ? "取消完成" : "标记完成"}
               </button>
             </div>
 
@@ -120,9 +117,11 @@ export default function PhonicsView() {
                           <button
                             key={w}
                             className={"word" + (known ? " known" : "")}
+                            title={known ? "已认识，点一下取消" : "不认识——点一下听发音并标记为认识"}
                             onClick={() => void toggleWord(s.id, w, known)}
                           >
                             {w}
+                            {known ? " ✓" : ""}
                           </button>
                         );
                       })}

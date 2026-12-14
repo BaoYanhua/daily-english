@@ -7,8 +7,8 @@ import { resolveAssetPath, streamFile } from "./media.ts";
 import { mimeOf, joinInsideRoot } from "../shared/paths.ts";
 import { ensureChild, listChildren } from "./children.ts";
 import { saveRecording, resolveRecording, listRecordings } from "./recordings.ts";
-import { buildToday, setTaskDone, autoTick, dateKey } from "../shared/compute.ts";
-import { SESSION_TO_TASK, isActiveTask } from "../shared/tasks.ts";
+import { buildToday, setTaskDone, autoTick, dateKey, markStep, doneSteps } from "../shared/compute.ts";
+import { SESSION_TO_TASK, isActiveTask, READ_STEPS, SPEAK_STEP_NEED } from "../shared/tasks.ts";
 import { buildShelf } from "./shelf.ts";
 import { buildWeek, buildCalendar } from "./stats.ts";
 import { importV1 } from "./importV1.ts";
@@ -43,6 +43,9 @@ import {
   setPhonicsWord,
   buildSight,
   setSightWord,
+  phonicsStageOfWord,
+  countPhonicsKnown,
+  PHONICS_STAGE_NEED,
   updateChild,
 } from "./learn.ts";
 import {
@@ -355,10 +358,21 @@ export function createApp(opts: AppOptions): http.Server {
              updated_at = datetime('now','localtime')`
         ).run(child.id, itemId, position, finished, bump, bump);
 
-        // 读完就自动勾上对应任务、给星星——否则孩子看不到即时反馈
+        // 读完 / 听完 / 跟读完 → 记「读一本书」的对应步骤
+        // 步骤齐了，markStep 会自动给任务打勾（唯一写入路径）
         if (finished) {
-          const task = taskForItem(db, itemId);
-          autoTick(db, child.id, task);
+          const wanted = typeof body.step === "string" ? body.step : "";
+          const todayRead = db
+            .prepare("SELECT item_id FROM day_tasks WHERE child_id = ? AND date = ? AND task = 'read'")
+            .get(child.id, dateKey()) as { item_id: string | null } | undefined;
+
+          if (todayRead?.item_id === itemId) {
+            // 没传 step 的老调用按「读完」算
+            markStep(db, child.id, "read", ["listen", "read", "speak"].includes(wanted) ? wanted : "read", itemId);
+          } else {
+            // 不是今天这本书：只有看动画还会自动勾任务（其它书只记进度）
+            if (taskForItem(db, itemId) === "video") autoTick(db, child.id, "video");
+          }
         }
 
         const row = db
@@ -675,9 +689,27 @@ export function createApp(opts: AppOptions): http.Server {
         const body = await readJson(req);
         const child = ensureChild(db, body.childId as string | undefined);
         try {
-          setPhonicsWord(db, child.id, String(body.word ?? ""), body.known !== false);
-          if (body.known !== false) autoTick(db, child.id, "phonics");
-          return sendJson(res, 200, { ok: true });
+          const known = body.known !== false;
+          const word = String(body.word ?? "");
+          setPhonicsWord(db, child.id, word, known);
+          // 一个阶段认识满 8 个词 → 这一关自动过 + 今日拼读任务打勾
+          let stageJustDone: string | null = null;
+          let knownInStage = 0;
+          if (known) {
+            const sid = phonicsStageOfWord(word);
+            if (sid) {
+              knownInStage = countPhonicsKnown(db, child.id, sid);
+              if (knownInStage >= PHONICS_STAGE_NEED) {
+                const before = db
+                  .prepare("SELECT done FROM phonics_progress WHERE child_id = ? AND stage_id = ?")
+                  .get(child.id, sid) as { done: number } | undefined;
+                toggleStage(db, child.id, sid, true);
+                autoTick(db, child.id, "phonics");
+                if (!before?.done) stageJustDone = sid;
+              }
+            }
+          }
+          return sendJson(res, 200, { ok: true, stageJustDone, knownInStage });
         } catch (e) {
           return sendJson(res, 400, { error: (e as Error).message });
         }
@@ -931,7 +963,27 @@ export function createApp(opts: AppOptions): http.Server {
           ).run(child.id, date, task, itemId);
         }
 
-        setTaskDone(db, child.id, date, task, done);
+        if (task === "read" && done) {
+          // 手动「读完了」= 三步都算做过（书页上的「我读完了」按钮走这里）
+          const r = db
+            .prepare("SELECT item_id FROM day_tasks WHERE child_id = ? AND date = ? AND task = 'read'")
+            .get(child.id, date) as { item_id: string | null } | undefined;
+          for (const s of READ_STEPS.map((x) => x.id)) {
+            markStep(db, child.id, "read", s, r?.item_id ?? null, date);
+          }
+          if (r?.item_id) {
+            db.prepare(
+              `INSERT INTO progress (child_id, item_id, position, finished, play_count, updated_at)
+               VALUES (?, ?, 1, 1, 1, datetime('now','localtime'))
+               ON CONFLICT(child_id, item_id) DO UPDATE SET finished = 1, updated_at = datetime('now','localtime')`
+            ).run(child.id, r.item_id);
+          }
+        } else if (task === "read" && !done) {
+          db.prepare("DELETE FROM task_steps WHERE child_id = ? AND date = ? AND task = 'read'").run(child.id, date);
+          setTaskDone(db, child.id, date, task, false);
+        } else {
+          setTaskDone(db, child.id, date, task, done);
+        }
         const payload = buildToday(db, child.id, child.level, date);
         return sendJson(res, 200, {
           ok: true,
@@ -954,7 +1006,24 @@ export function createApp(opts: AppOptions): http.Server {
             dataUrl: String(body.dataUrl ?? ""),
             dur: Number(body.dur ?? 0),
           });
-          autoTick(db, child.id, "speak");
+          // 录今天的书 → 记「跟读」步骤；录满 2 句才算
+          const recItem = body.itemId ? String(body.itemId) : "";
+          if (recItem) {
+            const todayRead = db
+              .prepare("SELECT item_id FROM day_tasks WHERE child_id = ? AND date = ? AND task = 'read'")
+              .get(child.id, dateKey()) as { item_id: string | null } | undefined;
+            if (todayRead?.item_id === recItem) {
+              const cnt = db
+                .prepare(
+                  `SELECT COUNT(*) AS n FROM recordings
+                    WHERE child_id = ? AND item_id = ? AND date(created_at, 'localtime') = date('now','localtime')`
+                )
+                .get(child.id, recItem) as { n: number };
+              if (Number(cnt?.n ?? 0) >= SPEAK_STEP_NEED) {
+                markStep(db, child.id, "read", "speak", recItem);
+              }
+            }
+          }
           return sendJson(res, 201, row);
         } catch (e) {
           const msg = (e as Error).message;
@@ -989,6 +1058,44 @@ export function createApp(opts: AppOptions): http.Server {
         const data = buildReadAlong(db, mediaRoot, itemId, resolveAssetPath);
         if (!data) return sendJson(res, 404, { error: "item not found" });
         return sendJson(res, 200, data);
+      }
+
+      /**
+       * 一本书的「听读包」：
+       *   - 句子（从 PDF 文字层抽的，按阅读顺序）
+       *   - 书页布局（PDF 哪一页的哪一半、要不要转 180°）
+       *   - 音频 / 正文 PDF 的 assetId
+       */
+      const mBookPack = /^\/api\/items\/([^/]+)\/bookpack$/.exec(p);
+      if (mBookPack && method === "GET") {
+        const itemId = decodeURIComponent(mBookPack[1]);
+        const item = db.prepare("SELECT id, title, level FROM items WHERE id = ?").get(itemId) as
+          | { id: string; title: string; level: string | null }
+          | undefined;
+        if (!item) return sendJson(res, 404, { error: "item not found" });
+
+        const assets = db
+          .prepare("SELECT id, role, mime FROM assets WHERE item_id = ? ORDER BY role")
+          .all(itemId) as Array<{ id: string; role: string; mime: string }>;
+        const audio = assets.find((a) => a.mime.startsWith("audio/"));
+        const pdf = assets.find((a) => a.role === "book" && a.mime === "application/pdf") ?? assets.find((a) => a.mime === "application/pdf");
+
+        const sentences = db
+          .prepare("SELECT idx, page, text FROM book_sentences WHERE item_id = ? ORDER BY idx")
+          .all(itemId);
+        const pages = db
+          .prepare("SELECT page, pdf_page AS pdfPage, x0, y0, x1, y1, rotate FROM book_pages WHERE item_id = ? ORDER BY page")
+          .all(itemId);
+
+        return sendJson(res, 200, {
+          itemId: item.id,
+          title: item.title,
+          level: item.level,
+          audioAssetId: audio?.id ?? null,
+          pdfAssetId: pdf?.id ?? null,
+          sentences,
+          pages,
+        });
       }
 
       /* ---------------- 书封面 ---------------- */
