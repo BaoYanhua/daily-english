@@ -2267,3 +2267,31 @@ iframe.pdf {
 .backup-list li:last-child {
   border-bottom: none;
 }
+
+/* ---------- 7 天打卡条 ---------- */
+
+.week-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.week-strip i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.12);
+  display: block;
+}
+
+.week-strip i.on {
+  background: #2fbf71;
+  box-shadow: 0 0 0 2px rgba(47, 191, 113, 0.18);
+}
+
+@media (max-width: 880px) {
+  .goal-strip {
+    gap: 12px;
+    font-size: 12px;
+  }
+}

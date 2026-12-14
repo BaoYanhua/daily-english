@@ -55,6 +55,8 @@ export default function ShelfView({
   const [data, setData] = useState<ShelfBooksPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [q, setQ] = useState("");
+  const [search, setSearch] = useState<ShelfBooksPayload | null>(null);
 
   /* 载入总览 */
   useEffect(() => {
@@ -102,6 +104,26 @@ export default function ShelfView({
     };
   }, [series, level]);
 
+  // 搜索：跨级别查，输入停止 300ms 再发请求
+  useEffect(() => {
+    const kw = q.trim();
+    if (!kw || !series) {
+      setSearch(null);
+      return;
+    }
+    let alive = true;
+    const t = window.setTimeout(() => {
+      api
+        .shelfBooks(series.id, "", kw)
+        .then((d) => alive && setSearch(d))
+        .catch(() => undefined);
+    }, 300);
+    return () => {
+      alive = false;
+      window.clearTimeout(t);
+    };
+  }, [q, series]);
+
   const currentLevelInfo = series?.levels.find((l) => l.level === level);
   const nextUnread = useMemo(() => data?.books.find((b) => b.finished === 0) ?? null, [data]);
   const dueBooks = useMemo(() => (data?.books ?? []).filter((b) => b.dueDays !== null), [data]);
@@ -135,6 +157,13 @@ export default function ShelfView({
         ))}
       </div>
 
+      <input
+        className="search"
+        placeholder={"在 " + (series?.name ?? "") + " 里搜书名或级别"}
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+      />
+
       {/* 级别导航：每个级别带进度条 */}
       {series && (
         <div className="level-bar">
@@ -161,7 +190,7 @@ export default function ShelfView({
       )}
 
       {/* 当前级别概览 + 快速入口 */}
-      {series && currentLevelInfo && (
+      {!search && series && currentLevelInfo && (
         <div className="level-head">
           <div>
             <b>{currentLevelInfo.level}</b>
@@ -187,10 +216,40 @@ export default function ShelfView({
         </div>
       )}
 
-      {loading && <div className="empty">加载中…</div>}
+      {search && (
+        <>
+          <p className="saved-hint" style={{ marginTop: -4 }}>
+            找到 {search.total} 本{q.trim() ? "（搜索： " + q.trim() + "）" : ""}
+          </p>
+          <ul className="book-grid">
+            {search.books.map((b) => (
+              <li
+                key={b.bookId}
+                className={"book-card" + (b.finished ? " read" : "")}
+                onClick={() => onOpenItem?.(b.itemId)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") onOpenItem?.(b.itemId);
+                }}
+              >
+                <BookCover title={b.title} level={b.level} />
+                <div className="book-title">{b.title}</div>
+                <div className="book-meta">
+                  <span className="tag lv">{b.level}</span>
+                  {b.finished ? <span className="tag ok">已读</span> : <span className="tag">还没读</span>}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {search.total === 0 && <div className="empty">没有找到匹配的书</div>}
+        </>
+      )}
+
+      {!search && loading && <div className="empty">加载中…</div>}
 
       {/* 书列表 */}
-      {data && (
+      {!search && data && (
         <>
           {dueBooks.length > 0 && (
             <section className="vault-block" style={{ marginBottom: 14 }}>
@@ -246,7 +305,7 @@ export default function ShelfView({
         </>
       )}
 
-      {data && data.books.length === 0 && <div className="empty">这个级别下还没有书</div>}
+      {!search && data && data.books.length === 0 && <div className="empty">这个级别下还没有书</div>}
 
       <p className="saved-hint" style={{ marginTop: 18 }}>
         读完会自动记录遍数和下次复习时间。读满 3 遍算掌握。

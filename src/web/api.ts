@@ -71,7 +71,7 @@ export interface TodayPayload {
   /** 家长设的周目标 */
   goals?: { weeklyDays: number; dailyMinutes: number };
   /** 最近 7 天的完成情况 */
-  week?: { days: number; minutes: number };
+  week?: { days: number; minutes: number; strip: Array<{ date: string; done: boolean }> };
 }
 
 export interface ItemDetail {
@@ -544,8 +544,9 @@ export const api = {
       "/api/shelf/next?itemId=" + encodeURIComponent(itemId)
     ),
   shelfSummary: () => req<ShelfSummary>("/api/shelf/summary"),
-  shelfBooks: (series: string, level: string) => {
+  shelfBooks: (series: string, level: string, q?: string) => {
     const qs = new URLSearchParams({ series, level });
+    if (q) qs.set("q", q);
     return req<ShelfBooksPayload>("/api/shelf/books?" + qs.toString());
   },
 

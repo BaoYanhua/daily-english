@@ -187,16 +187,34 @@ function taskForItem(db: DatabaseSync, itemId: string): "read" | "listen" | "wat
 }
 
 /** 本周（最近 7 天）完成情况，给今日页显示周目标用 */
-function buildWeekProgress(db: DatabaseSync, childId: string): { days: number; minutes: number } {
-  const days = Number(
-    (db
-      .prepare(
-        `SELECT COUNT(DISTINCT date) AS n FROM day_tasks
-          WHERE child_id = ? AND done = 1
-            AND date >= date('now','localtime','-6 days')`
-      )
-      .get(childId) as { n: number }).n
-  );
+function buildWeekProgress(
+  db: DatabaseSync,
+  childId: string
+): { days: number; minutes: number; strip: Array<{ date: string; done: boolean }> } {
+  const rows = db
+    .prepare(
+      `SELECT date, MAX(done) AS done FROM day_tasks
+        WHERE child_id = ? AND date >= date('now','localtime','-6 days')
+        GROUP BY date`
+    )
+    .all(childId) as Array<{ date: string; done: number }>;
+
+  const doneSet = new Set(rows.filter((r) => r.done === 1).map((r) => r.date));
+
+  // 最近 7 天（含今天），给首页画一排打卡点
+  const strip: Array<{ date: string; done: boolean }> = [];
+  const now = new Date();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+    const key =
+      d.getFullYear() +
+      "-" +
+      String(d.getMonth() + 1).padStart(2, "0") +
+      "-" +
+      String(d.getDate()).padStart(2, "0");
+    strip.push({ date: key, done: doneSet.has(key) });
+  }
+
   const minutes = Number(
     (db
       .prepare(
@@ -205,7 +223,8 @@ function buildWeekProgress(db: DatabaseSync, childId: string): { days: number; m
       )
       .get(childId) as { n: number }).n
   );
-  return { days, minutes };
+
+  return { days: doneSet.size, minutes, strip };
 }
 
 export function createApp(opts: AppOptions): http.Server {
@@ -465,7 +484,8 @@ export function createApp(opts: AppOptions): http.Server {
             url.searchParams.get("series"),
             url.searchParams.get("level"),
             Number(url.searchParams.get("limit") ?? 300),
-            Number(url.searchParams.get("offset") ?? 0)
+            Number(url.searchParams.get("offset") ?? 0),
+            url.searchParams.get("q")
           )
         );
       }

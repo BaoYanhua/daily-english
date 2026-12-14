@@ -278,6 +278,17 @@ export default function HomeView({
             </span>
           )}
           {today.week && <span className="goal-item">累计 {today.week.minutes} 分钟</span>}
+          {today.week?.strip && (
+            <span className="week-strip" title="最近 7 天">
+              {today.week.strip.map((d) => (
+                <i
+                  key={d.date}
+                  className={d.done ? "on" : ""}
+                  title={d.date + (d.done ? " 已完成" : " 未完成")}
+                />
+              ))}
+            </span>
+          )}
           {today.stats && <span className="goal-item">连续 {today.stats.streak} 天</span>}
         </div>
       )}

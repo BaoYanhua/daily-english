@@ -163,7 +163,8 @@ export function buildShelfBooksByLevel(
   seriesId: string | null,
   level: string | null,
   limit = 300,
-  offset = 0
+  offset = 0,
+  q: string | null = null
 ): ShelfBooksPayload {
   const where: string[] = ["b.child_id = ?"];
   const params: Array<string | number> = [childId];
@@ -175,6 +176,10 @@ export function buildShelfBooksByLevel(
   if (level) {
     where.push("i.level = ?");
     params.push(level);
+  }
+  if (q) {
+    where.push("(b.title LIKE ? OR i.level LIKE ?)");
+    params.push("%" + q + "%", "%" + q + "%");
   }
 
   const clause = where.join(" AND ");

@@ -60,6 +60,13 @@ export default function MediaView({ kind }: { kind: "video" | "audio" }) {
 
   const active = useMemo(() => collections?.find((c) => c.id === collection) ?? null, [collections, collection]);
 
+  /** 播放器里的「下一集」：列表里的下一个 */
+  function nextEpisode(): MediaItem | null {
+    if (!playing) return null;
+    const i = items.findIndex((x) => x.resourceId === playing.resourceId);
+    return i >= 0 && i + 1 < items.length ? items[i + 1] : null;
+  }
+
   async function toggleWatched(item: MediaItem) {
     try {
       await api.markMedia(item.resourceId, item.finished === 0);
@@ -197,7 +204,11 @@ export default function MediaView({ kind }: { kind: "video" | "audio" }) {
                 src={mediaUrl(playing.resourceId)}
                 controls
                 autoPlay
-                onEnded={() => void toggleWatched(playing)}
+                onEnded={() => {
+                  void toggleWatched(playing);
+                  const nx = nextEpisode();
+                  if (nx) window.setTimeout(() => setPlaying(nx), 1500);
+                }}
               />
             ) : (
               <audio
@@ -205,12 +216,27 @@ export default function MediaView({ kind }: { kind: "video" | "audio" }) {
                 src={mediaUrl(playing.resourceId)}
                 controls
                 autoPlay
-                onEnded={() => void toggleWatched(playing)}
+                onEnded={() => {
+                  void toggleWatched(playing);
+                  const nx = nextEpisode();
+                  if (nx) window.setTimeout(() => setPlaying(nx), 1500);
+                }}
               />
             )}
             <div className="player-foot">
               <span className="saved-hint">播放完自动标记为已{kind === "video" ? "看" : "听"}</span>
               <span className="spacer" />
+              {nextEpisode() && (
+                <button
+                  className="btn small"
+                  onClick={() => {
+                    const nx = nextEpisode();
+                    if (nx) setPlaying(nx);
+                  }}
+                >
+                  下一集 →
+                </button>
+              )}
               <button className="btn primary small" onClick={() => void toggleWatched(playing)}>
                 {playing.finished ? "取消已" : "标记已"}
                 {kind === "video" ? "看" : "听"}
