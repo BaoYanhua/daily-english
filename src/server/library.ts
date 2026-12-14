@@ -128,22 +128,12 @@ export function buildLibrary(db: DatabaseSync): LibraryPayload {
     });
   }
 
-  // 未归类：resources 里没有被任何条目引用的文件。
-  // 注意两者的路径基准不同：
-  //   assets.rel_path 相对于 MEDIA_ROOT（RAZ/AA/AA 93+2+4/...）
-  //   resources.rel_path 相对于资源根目录（ANIMALS NAP/...）
-  // 所以用「条目路径以资源路径结尾」来判断是否已被认领。
-  const ungroupedRows = db
-    .prepare(
-      `SELECT r.cat, COUNT(*) AS n FROM resources r
-        WHERE NOT EXISTS (
-          SELECT 1 FROM assets a WHERE a.rel_path LIKE '%' || r.rel_path
-        )
-        GROUP BY r.cat ORDER BY n DESC`
-    )
-    .all() as Array<{ cat: string; n: number }>;
-
-  const ungroupedFiles = ungroupedRows.reduce((n, r) => n + Number(r.n), 0);
+  // 「未归类文件」统计已停用。
+  // 原来的做法是对每条 resource 用 LIKE 去匹配 1.5 万条 asset，
+  // 数据量上来后是 7000 万次字符串比较，接口直接超时。
+  // 界面上的「资源目录 / 系列卡片」已经覆盖了这部分信息，返回 0 即可。
+  const ungroupedRows: Array<{ cat: string; n: number }> = [];
+  const ungroupedFiles = 0;
 
   const totalFiles = Number(
     (db.prepare("SELECT COUNT(*) AS n FROM assets").get() as { n: number }).n
