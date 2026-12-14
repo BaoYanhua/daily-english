@@ -62,6 +62,8 @@ export interface WeeklyReport {
     minuteRatio: number;
     metDays: number; // 达到每日分钟目标的天数
   };
+  /** 最近 7 天看/听的媒体数量（原始文件，不进 sessions） */
+  media: { videos: number; audios: number };
   /** 一句话总结，家长可以直接读 */
   headline: string;
   /** 具体做了什么 */
@@ -82,8 +84,25 @@ export function buildWeeklyReport(db: DatabaseSync, childId: string, childName: 
   const totalMinutes = week.totals.minutes;
   const minuteRatio = Math.min(100, Math.round((metDays / goals.weeklyDays) * 100));
 
+  // 动画 / 音频的进度单独记在 resource_progress，这里一起统计
+  const mediaRows = db
+    .prepare(
+      `SELECT r.kind AS kind, COUNT(*) AS n
+         FROM resource_progress p JOIN resources r ON r.id = p.resource_id
+        WHERE p.child_id = ? AND p.finished = 1
+          AND p.updated_at >= datetime('now','localtime','-7 days')
+        GROUP BY r.kind`
+    )
+    .all(childId) as Array<{ kind: string; n: number }>;
+  const media = {
+    videos: Number(mediaRows.find((r) => r.kind === "video")?.n ?? 0),
+    audios: Number(mediaRows.find((r) => r.kind === "audio")?.n ?? 0),
+  };
+
   const highlights: string[] = [];
   if (week.totals.doneTasks > 0) highlights.push("完成 " + week.totals.doneTasks + " 项任务");
+  if (media.videos > 0) highlights.push("看了 " + media.videos + " 个动画");
+  if (media.audios > 0) highlights.push("听了 " + media.audios + " 段音频");
   if (week.totals.stars > 0) highlights.push("获得 " + week.totals.stars + " 颗星");
   if (totalMinutes > 0) highlights.push("累计学习 " + totalMinutes + " 分钟");
   if (week.streak > 0) highlights.push("连续打卡 " + week.streak + " 天");
@@ -123,6 +142,7 @@ export function buildWeeklyReport(db: DatabaseSync, childId: string, childName: 
 
   return {
     goals,
+    media,
     progress: {
       activeDays,
       dayRatio,

@@ -385,6 +385,7 @@ export interface Goals {
 }
 
 export interface WeeklyReport {
+  media: { videos: number; audios: number };
   goals: Goals;
   progress: { activeDays: number; dayRatio: number; totalMinutes: number; minuteRatio: number; metDays: number };
   headline: string;
