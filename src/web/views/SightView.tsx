@@ -88,7 +88,7 @@ export default function SightView() {
       </div>
 
       <p className="saved-hint" style={{ marginTop: -6 }}>
-        点词听发音。高频词不用背拼写，**看到能读出来、听到能认出来**就够。
+        点词听发音。高频词不用背拼写，看到能读出来、听到能认出来就够。
         认识的点「认识」，任务会自动勾上。
       </p>
 
