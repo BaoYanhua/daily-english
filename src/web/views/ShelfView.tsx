@@ -2,6 +2,32 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api.ts";
 import type { ShelfBooksPayload, ShelfSeriesSummary, ShelfSummary } from "../api.ts";
 
+/** 由级别名算一个稳定的色相，让同级书封面颜色一致、跨级有区分 */
+function coverHue(level: string | null): number {
+  const s = level ?? "x";
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
+  return h;
+}
+
+/** 书封：没有真实封面图，用级别配色 + 首字母做一个可识别的封面 */
+function BookCover({ title, level }: { title: string; level: string | null }) {
+  const hue = coverHue(level);
+  const initial = (title.replace(/[^A-Za-z0-9]/g, "")[0] ?? "?").toUpperCase();
+  return (
+    <div
+      className="cover"
+      style={{
+        background:
+          "linear-gradient(150deg, hsl(" + hue + " 70% 66%), hsl(" + ((hue + 42) % 360) + " 62% 44%))",
+      }}
+    >
+      <span className="cover-letter">{initial}</span>
+      <span className="cover-level">{level ?? ""}</span>
+    </div>
+  );
+}
+
 /** 级别短名：RAZ AA → AA，ORT 3 → 3 阶 */
 function shortLevel(lv: string): string {
   return lv.replace(/^RAZ\s*/i, "").replace(/^ORT\s*/i, "").replace(/^OPW\s*/i, "");
@@ -148,6 +174,11 @@ export default function ShelfView({
           {dueBooks.length > 0 && (
             <span className="tag warm">待复习 {dueBooks.length}</span>
           )}
+          {series.suggestUpgrade && (
+            <span className="tag warm" title="这一级快读完了">
+              可以升 {levelLabel(series.suggestUpgrade)} 了
+            </span>
+          )}
           {nextUnread && onOpenItem && (
             <button className="btn primary" onClick={() => onOpenItem(nextUnread.itemId)}>
               继续读：{nextUnread.title}
@@ -166,15 +197,21 @@ export default function ShelfView({
               <h2 className="sec-title">该复习了（{dueBooks.length}）</h2>
               <ul className="book-grid">
                 {dueBooks.map((b) => (
-                  <li key={b.bookId} className="book-card due">
+                  <li
+                    key={b.bookId}
+                    className="book-card due"
+                    onClick={() => onOpenItem?.(b.itemId)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") onOpenItem?.(b.itemId);
+                    }}
+                  >
+                    <BookCover title={b.title} level={b.level} />
                     <div className="book-title">{b.title}</div>
                     <div className="book-meta">
-                      <span className="tag lv">{b.level}</span>
-                      <span className="due-text">逾期 {b.dueDays} 天</span>
+                      <span className="tag warm">逾期 {b.dueDays} 天</span>
                     </div>
-                    <button className="btn primary small" onClick={() => onOpenItem?.(b.itemId)}>
-                      复习
-                    </button>
                   </li>
                 ))}
               </ul>
@@ -183,10 +220,19 @@ export default function ShelfView({
 
           <ul className="book-grid">
             {data.books.map((b) => (
-              <li key={b.bookId} className={"book-card" + (b.finished ? " read" : "")}>
+              <li
+                key={b.bookId}
+                className={"book-card" + (b.finished ? " read" : "")}
+                onClick={() => onOpenItem?.(b.itemId)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") onOpenItem?.(b.itemId);
+                }}
+              >
+                <BookCover title={b.title} level={b.level} />
                 <div className="book-title">{b.title}</div>
                 <div className="book-meta">
-                  <span className="tag lv">{b.level}</span>
                   {b.finished ? (
                     <span className="tag ok">已读 {b.readCount} 遍</span>
                   ) : (
@@ -194,12 +240,6 @@ export default function ShelfView({
                   )}
                   {b.dueDays !== null && <span className="due-text">逾期 {b.dueDays} 天</span>}
                 </div>
-                <button
-                  className={"btn small " + (b.finished ? "ghost" : "primary")}
-                  onClick={() => onOpenItem?.(b.itemId)}
-                >
-                  {b.finished ? "再读一遍" : "开始读"}
-                </button>
               </li>
             ))}
           </ul>

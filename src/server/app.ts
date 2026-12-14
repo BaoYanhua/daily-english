@@ -15,9 +15,10 @@ import { importV1 } from "./importV1.ts";
 import { buildCoverage } from "./coverage.ts";
 import { buildMaterials } from "./materials.ts";
 import { buildLibrary, buildCollections } from "./library.ts";
-import { buildShelfSummary, buildShelfBooksByLevel } from "./shelfBrowser.ts";
+import { buildShelfSummary, buildShelfBooksByLevel, nextBookAfter } from "./shelfBrowser.ts";
 import { buildMediaCollections, buildMediaItems, markResourceProgress } from "./mediaLibrary.ts";
 import { buildRecommendations } from "./recommend.ts";
+import { backupDatabase, listBackups } from "./backup.ts";
 import { WebDavClient } from "./webdav.ts";
 import type { NasConfig } from "./webdav.ts";
 import { PLACEMENT_ITEMS, scorePlacement, saveAssessment, latestAssessment, buildAbility, buildLevelPath } from "./placement.ts";
@@ -170,6 +171,43 @@ async function proxyFromNas(
   }
 }
 
+/** 按条目里有哪些载体，决定这次学习该勾哪个任务 */
+function taskForItem(db: DatabaseSync, itemId: string): "read" | "listen" | "watch" {
+  const row = db
+    .prepare(
+      `SELECT
+         SUM(CASE WHEN mime LIKE 'video/%' THEN 1 ELSE 0 END) AS v,
+         SUM(CASE WHEN mime LIKE 'audio/%' THEN 1 ELSE 0 END) AS a
+       FROM assets WHERE item_id = ?`
+    )
+    .get(itemId) as { v: number; a: number } | undefined;
+  if (row && Number(row.v) > 0) return "watch";
+  if (row && Number(row.a) > 0) return "listen";
+  return "read";
+}
+
+/** 本周（最近 7 天）完成情况，给今日页显示周目标用 */
+function buildWeekProgress(db: DatabaseSync, childId: string): { days: number; minutes: number } {
+  const days = Number(
+    (db
+      .prepare(
+        `SELECT COUNT(DISTINCT date) AS n FROM day_tasks
+          WHERE child_id = ? AND done = 1
+            AND date >= date('now','localtime','-6 days')`
+      )
+      .get(childId) as { n: number }).n
+  );
+  const minutes = Number(
+    (db
+      .prepare(
+        `SELECT COALESCE(SUM(minutes),0) AS n FROM sessions
+          WHERE child_id = ? AND started_at >= date('now','localtime','-6 days')`
+      )
+      .get(childId) as { n: number }).n
+  );
+  return { days, minutes };
+}
+
 export function createApp(opts: AppOptions): http.Server {
   const { db, mediaRoot, dataDir, webDist, password, nas } = opts;
 
@@ -293,6 +331,12 @@ export function createApp(opts: AppOptions): http.Server {
              play_count = progress.play_count + ?,
              updated_at = datetime('now','localtime')`
         ).run(child.id, itemId, position, finished, bump, bump);
+
+        // 读完就自动勾上对应任务、给星星——否则孩子看不到即时反馈
+        if (finished) {
+          const task = taskForItem(db, itemId);
+          autoTick(db, child.id, task);
+        }
 
         const row = db
           .prepare("SELECT * FROM progress WHERE child_id = ? AND item_id = ?")
@@ -426,6 +470,12 @@ export function createApp(opts: AppOptions): http.Server {
         );
       }
 
+      if (p === "/api/shelf/next" && method === "GET") {
+        const child = ensureChild(db);
+        const itemId = url.searchParams.get("itemId") ?? "";
+        return sendJson(res, 200, { next: itemId ? nextBookAfter(db, child.id, itemId) : null });
+      }
+
       /* ---------------- 动画 / 音频 ---------------- */
 
       if (p === "/api/media/collections" && method === "GET") {
@@ -455,6 +505,7 @@ export function createApp(opts: AppOptions): http.Server {
         const body = await readJson(req);
         const id = decodeURIComponent(mMediaProgress[1]);
         try {
+          const wasFinished = body.finished !== false;
           markResourceProgress(db, child.id, id, {
             finished: body.finished === undefined ? undefined : body.finished !== false,
             position:
@@ -464,6 +515,12 @@ export function createApp(opts: AppOptions): http.Server {
                 ? null
                 : Number(body.position),
           });
+          if (wasFinished) {
+            const kind = db.prepare("SELECT kind FROM resources WHERE id = ?").get(id) as
+              | { kind: string }
+              | undefined;
+            autoTick(db, child.id, kind?.kind === "audio" ? "listen" : "watch");
+          }
           return sendJson(res, 200, { ok: true });
         } catch (e) {
           return sendJson(res, 404, { error: (e as Error).message });
@@ -766,6 +823,21 @@ export function createApp(opts: AppOptions): http.Server {
           return sendJson(res, 400, { error: "unknown kind" });
         }
       }
+      /* ---------------- 备份 ---------------- */
+
+      if (p === "/api/backups" && method === "GET") {
+        return sendJson(res, 200, { backups: listBackups(dataDir) });
+      }
+
+      if (p === "/api/backups" && method === "POST") {
+        try {
+          const r = backupDatabase(db, dataDir);
+          return sendJson(res, 200, { ok: true, created: r });
+        } catch (e) {
+          return sendJson(res, 500, { ok: false, error: (e as Error).message });
+        }
+      }
+
       /* ---------------- 极空间 ---------------- */
 
       if (p === "/api/nas/status" && method === "GET") {
@@ -805,6 +877,8 @@ export function createApp(opts: AppOptions): http.Server {
           child,
           ...buildToday(db, child.id, child.level, date),
           recommend: buildRecommendations(db, child.id, child.level),
+          goals: getGoals(db),
+          week: buildWeekProgress(db, child.id),
         });
       }
 

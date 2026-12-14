@@ -3,6 +3,7 @@ import path from "node:path";
 import { openDb } from "./db.ts";
 import { createApp } from "./app.ts";
 import { loadNasConfig } from "./webdav.ts";
+import { backupDatabase } from "./backup.ts";
 
 const here = import.meta.dirname;
 const root = path.resolve(here, "../..");
@@ -48,6 +49,14 @@ function resolveMediaRoot(): string {
 const MEDIA_ROOT = resolveMediaRoot();
 
 const nas = loadNasConfig(DATA_DIR);
+
+// 每天启动时给数据库做个快照（保留最近 7 份）
+try {
+  const b = backupDatabase(db, DATA_DIR);
+  if (b) console.log("  备份    " + b.file + "（" + (b.bytes / 1024).toFixed(0) + " KB）");
+} catch (e) {
+  console.log("  备份失败：" + (e as Error).message);
+}
 
 const webDist = fs.existsSync(path.join(WEB_DIST, "index.html")) ? WEB_DIST : null;
 

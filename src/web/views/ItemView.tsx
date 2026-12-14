@@ -25,7 +25,26 @@ interface PlayerProps {
 
 function Player({ asset, startAt, onTick, onFinished, onMarkRead }: PlayerProps) {
   const resumed = useRef(false);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const [isFull, setIsFull] = useState(false);
   const src = mediaUrl(asset.id);
+
+  // 全屏：视频/音频浏览器自带按钮，PDF 得自己加一个
+  function toggleFull() {
+    const el = boxRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+    } else {
+      void el.requestFullscreen?.();
+    }
+  }
+
+  useEffect(() => {
+    const onChange = () => setIsFull(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
 
   useEffect(() => {
     resumed.current = false;
@@ -41,7 +60,7 @@ function Player({ asset, startAt, onTick, onFinished, onMarkRead }: PlayerProps)
 
   if (asset.mime.startsWith("video/")) {
     return (
-      <div className="stage">
+      <div className="stage" ref={boxRef}>
         <video
           key={asset.id}
           src={src}
@@ -75,7 +94,19 @@ function Player({ asset, startAt, onTick, onFinished, onMarkRead }: PlayerProps)
   if (asset.mime === "application/pdf") {
     return (
       <>
-        <iframe className="pdf" src={src} title={asset.rel_path} />
+        <div className={"reader" + (isFull ? " full" : "")} ref={boxRef}>
+          <div className="reader-bar">
+            <span className="saved-hint">拖不动的话点全屏，也可以用浏览器自带的缩放</span>
+            <span className="spacer" />
+            <button className="btn ghost small" onClick={toggleFull}>
+              {isFull ? "退出全屏" : "全屏阅读"}
+            </button>
+            <a className="btn ghost small" href={src} target="_blank" rel="noreferrer">
+              新窗口打开
+            </a>
+          </div>
+          <iframe className="pdf" src={src} title={asset.rel_path} />
+        </div>
         <div className="row" style={{ marginTop: 10 }}>
           <button className="btn primary" onClick={onMarkRead}>
             标记为读完
@@ -199,14 +230,17 @@ function Recorder({ itemId, onSaved }: { itemId: string; onSaved: () => void }) 
 interface Props {
   itemId: string;
   onBack: () => void;
+  onOpenItem?: (itemId: string) => void;
 }
 
-export default function ItemView({ itemId, onBack }: Props) {
+export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
   const [detail, setDetail] = useState<ItemDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const [recs, setRecs] = useState<RecordingRow[]>([]);
   const [hint, setHint] = useState<string | null>(null);
+  const [nextBook, setNextBook] = useState<{ itemId: string; title: string; level: string } | null>(null);
+  const [justFinished, setJustFinished] = useState(false);
 
   const counted = useRef(false);
   const lastAt = useRef(0);
@@ -293,6 +327,19 @@ export default function ItemView({ itemId, onBack }: Props) {
     reportRef.current?.(pos, dur);
   }
 
+  // 载入「下一本」，读完可以一键继续，不用退回书架
+  useEffect(() => {
+    if (!detail) return;
+    let alive = true;
+    api
+      .nextBook(detail.item.id)
+      .then((r) => alive && setNextBook(r.next))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [detail]);
+
   if (error) {
     return (
       <>
@@ -338,10 +385,36 @@ export default function ItemView({ itemId, onBack }: Props) {
           startAt={startAt}
           onTick={onTick}
           onFinished={(pos, dur) => reportRef.current?.(pos, dur, true)}
-          onMarkRead={() => reportRef.current?.(1, 0, true)}
+          onMarkRead={() => {
+            reportRef.current?.(1, 0, true);
+            setJustFinished(true);
+          }}
         />
       ) : (
         <div className="empty">这个条目还没有可用文件。</div>
+      )}
+
+      {justFinished && (
+        <div className="next-bar">
+          <span className="next-done">🎉 这本读完啦</span>
+          <span className="spacer" />
+          {nextBook ? (
+            <button
+              className="btn primary"
+              onClick={() => {
+                setJustFinished(false);
+                onOpenItem?.(nextBook.itemId);
+              }}
+            >
+              下一篇：{nextBook.title}
+            </button>
+          ) : (
+            <span className="saved-hint">这个体系的书都读完了</span>
+          )}
+          <button className="btn ghost" onClick={onBack}>
+            回书架
+          </button>
+        </div>
       )}
 
       <Recorder

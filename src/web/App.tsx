@@ -11,6 +11,7 @@ import SettingsView from "./views/SettingsView.tsx";
 import PlacementView from "./views/PlacementView.tsx";
 import MaterialsView from "./views/MaterialsView.tsx";
 import MediaView from "./views/MediaView.tsx";
+import ErrorBoundary from "./components/ErrorBoundary.tsx";
 import GrowthView from "./views/GrowthView.tsx";
 import ItemView from "./views/ItemView.tsx";
 
@@ -209,6 +210,7 @@ export default function App() {
       </aside>
 
       <main className="content">
+          <ErrorBoundary onReset={backToToday}>
         {view.t === "tab" && view.tab === "today" && (
           <HomeView
             today={today}
@@ -259,7 +261,13 @@ export default function App() {
 
         {view.t === "tab" && view.tab === "settings" && <SettingsView />}
 
-        {view.t === "item" && <ItemView itemId={view.itemId} onBack={backToToday} />}
+        {view.t === "item" && (
+          <ItemView
+            itemId={view.itemId}
+            onBack={backToToday}
+            onOpenItem={(id) => setView({ t: "item", itemId: id })}
+          />
+        )}
 
         {error && /401|unauthorized/i.test(error) && (
           <div className="banner warn" style={{ marginTop: 20 }}>
@@ -285,7 +293,8 @@ export default function App() {
             </div>
           </div>
         )}
-      </main>
+                </ErrorBoundary>
+        </main>
     </div>
   );
 }

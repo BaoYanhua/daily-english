@@ -24,6 +24,12 @@ export interface ShelfSeriesSummary {
   levels: ShelfLevelSummary[];
   total: number;
   finished: number;
+  /** 当前该读的级别（第一个没读完的） */
+  currentLevel: string | null;
+  /** 当前级别读到什么程度，够不够升级 */
+  progress: { level: string; finished: number; total: number; ratio: number } | null;
+  /** 读到 80% 以上就提示可以升下一级 */
+  suggestUpgrade: string | null;
 }
 
 export interface ShelfSummary {
@@ -55,7 +61,8 @@ export function buildShelfSummary(db: DatabaseSync, childId: string): ShelfSumma
     mastered: number;
   }>;
 
-  const bySeries = new Map<string, ShelfSeriesSummary>();
+  // Map 里先只放基础字段，当前级别/升级提示要等所有级别凑齐了再算
+  const bySeries = new Map<string, Omit<ShelfSeriesSummary, "currentLevel" | "progress" | "suggestUpgrade">>();
 
   for (const r of rows) {
     const cur = bySeries.get(r.series_id) ?? {
@@ -76,11 +83,30 @@ export function buildShelfSummary(db: DatabaseSync, childId: string): ShelfSumma
     bySeries.set(r.series_id, cur);
   }
 
-  // 级别按 RAZ/ORT 的自然顺序排
-  const series = [...bySeries.values()].map((s) => ({
-    ...s,
-    levels: s.levels.sort((a, b) => compareLevel(a.level, b.level)),
-  }));
+  // 级别按 RAZ/ORT 的自然顺序排，并算出「当前级别 / 能不能升级」
+  const series = [...bySeries.values()].map((s) => {
+    const levels = s.levels.sort((a, b) => compareLevel(a.level, b.level));
+    const current = levels.find((l) => l.finished < l.total) ?? levels[levels.length - 1] ?? null;
+    const ratio = current && current.total > 0 ? current.finished / current.total : 0;
+
+    // 当前级别读完 80% 以上，提示可以升下一级
+    let suggestUpgrade: string | null = null;
+    if (current && ratio >= 0.8) {
+      const idx = levels.findIndex((l) => l.level === current.level);
+      const next = levels[idx + 1];
+      if (next) suggestUpgrade = next.level;
+    }
+
+    return {
+      ...s,
+      levels,
+      currentLevel: current?.level ?? null,
+      progress: current
+        ? { level: current.level, finished: current.finished, total: current.total, ratio }
+        : null,
+      suggestUpgrade,
+    };
+  });
 
   return {
     series,
@@ -232,5 +258,87 @@ export function nextLevelHint(
     if (lv.finished < lv.total) return { level: lv.level, finished: lv.finished, total: lv.total };
   }
   void seriesId;
+  return null;
+}
+
+/** 读完一本之后，下一篇读什么 */
+export interface NextBook {
+  bookId: string;
+  itemId: string;
+  title: string;
+  level: string;
+}
+
+/**
+ * 找「下一本」：
+ *   1) 同系列同级别里，按序号排在后面的、还没读过的
+ *   2) 同系列下一个级别里的第一本没读过的
+ *   3) 都没有就返回 null（这个体系读完了）
+ */
+export function nextBookAfter(
+  db: DatabaseSync,
+  childId: string,
+  itemId: string
+): NextBook | null {
+  const cur = db
+    .prepare(
+      `SELECT i.series_id, i.level, COALESCE(i.seq, 0) AS seq
+         FROM items i JOIN books b ON b.item_id = i.id AND b.child_id = ?
+        WHERE i.id = ?`
+    )
+    .get(childId, itemId) as { series_id: string; level: string | null; seq: number } | undefined;
+
+  if (!cur) return null;
+
+  // 1) 同级别、序号更靠后的未读书
+  const sameLevel = db
+    .prepare(
+      `SELECT b.id AS book_id, b.item_id, b.title, i.level
+         FROM books b
+         JOIN items i ON i.id = b.item_id
+         LEFT JOIN progress p ON p.item_id = b.item_id AND p.child_id = ?
+        WHERE b.child_id = ? AND i.series_id = ? AND i.level IS ?
+          AND COALESCE(p.finished, 0) = 0
+          AND COALESCE(i.seq, 9999) > ?
+        ORDER BY COALESCE(i.seq, 9999), b.title
+        LIMIT 1`
+    )
+    .get(childId, childId, cur.series_id, cur.level, cur.seq) as
+    | { book_id: string; item_id: string; title: string; level: string | null }
+    | undefined;
+
+  if (sameLevel) {
+    return {
+      bookId: sameLevel.book_id,
+      itemId: sameLevel.item_id,
+      title: sameLevel.title,
+      level: sameLevel.level ?? "",
+    };
+  }
+
+  // 2) 同系列任意未读书（跨级别兜底）
+  const anyUnread = db
+    .prepare(
+      `SELECT b.id AS book_id, b.item_id, b.title, i.level
+         FROM books b
+         JOIN items i ON i.id = b.item_id
+         LEFT JOIN progress p ON p.item_id = b.item_id AND p.child_id = ?
+        WHERE b.child_id = ? AND i.series_id = ? AND COALESCE(p.finished, 0) = 0
+        ORDER BY i.level, COALESCE(i.seq, 9999), b.title
+        LIMIT 1`
+    )
+    .get(childId, childId, cur.series_id) as
+    | { book_id: string; item_id: string; title: string; level: string | null }
+    | undefined;
+
+  if (anyUnread) {
+    return {
+      bookId: anyUnread.book_id,
+      itemId: anyUnread.item_id,
+      title: anyUnread.title,
+      level: anyUnread.level ?? "",
+    };
+  }
+
   return null;
 }

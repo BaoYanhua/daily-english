@@ -68,6 +68,10 @@ export interface TodayPayload {
   stats: TodayStats;
   /** 跨体系推荐（按孩子当前难度挑各体系适配的书） */
   recommend?: RecommendPayload;
+  /** 家长设的周目标 */
+  goals?: { weeklyDays: number; dailyMinutes: number };
+  /** 最近 7 天的完成情况 */
+  week?: { days: number; minutes: number };
 }
 
 export interface ItemDetail {
@@ -214,6 +218,9 @@ export interface ShelfSeriesSummary {
   levels: ShelfLevelSummary[];
   total: number;
   finished: number;
+  currentLevel: string | null;
+  progress: { level: string; finished: number; total: number; ratio: number } | null;
+  suggestUpgrade: string | null;
 }
 
 export interface ShelfSummary {
@@ -532,6 +539,10 @@ export const api = {
   library: () => req<LibraryPayload>("/api/library"),
   collections: () => req<CollectionsPayload>("/api/collections"),
   /* 分级书架 */
+  nextBook: (itemId: string) =>
+    req<{ next: { bookId: string; itemId: string; title: string; level: string } | null }>(
+      "/api/shelf/next?itemId=" + encodeURIComponent(itemId)
+    ),
   shelfSummary: () => req<ShelfSummary>("/api/shelf/summary"),
   shelfBooks: (series: string, level: string) => {
     const qs = new URLSearchParams({ series, level });
