@@ -93,12 +93,39 @@ for (const zip of zips) {
     process.stdout.write("  解压 " + zip + " … ");
     const t0 = Date.now();
     fs.mkdirSync(target, { recursive: true });
+
+    // 先试 Windows 自带的 bsdtar（快，约 3 秒/800MB）。
+    // 但它在两类 zip 上会失败：
+    //   1) 文件名含重音字符（ALICE'S ADVENTURES、DJENNÉ），报 Invalid empty pathname
+    //   2) 个别文件压缩流损坏，报 ZIP decompression failed
+    // 所以失败时回退到 .NET 的 ZipFile，用 UTF8 解码文件名。
+    let extractOk = false;
     try {
-      // Windows 自带 bsdtar，支持 zip 且比 Expand-Archive 快得多
       execFileSync("tar", ["-xf", src, "-C", target], { stdio: "pipe" });
-    } catch (e) {
-      console.error("失败：" + (e as Error).message);
-      continue;
+      extractOk = true;
+    } catch {
+      /* 回退 */
+    }
+
+    if (!extractOk) {
+      fs.rmSync(target, { recursive: true, force: true });
+      fs.mkdirSync(target, { recursive: true });
+      const ps = [
+        "Add-Type -AssemblyName System.IO.Compression.FileSystem",
+        "$ErrorActionPreference='Stop'",
+        "[System.IO.Compression.ZipFile]::ExtractToDirectory(" +
+          JSON.stringify(src) +
+          ", " +
+          JSON.stringify(target) +
+          ", [System.Text.Encoding]::UTF8)",
+      ].join("; ");
+      try {
+        execFileSync("powershell", ["-NoProfile", "-Command", ps], { stdio: "pipe" });
+        extractOk = true;
+      } catch (e) {
+        console.error("失败（tar 和 .NET 都没成功）：" + (e as Error).message);
+        continue;
+      }
     }
     console.log("完成（" + ((Date.now() - t0) / 1000).toFixed(1) + " 秒）");
   } else {
