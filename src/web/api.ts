@@ -66,6 +66,8 @@ export interface TodayPayload {
   child: ChildRow;
   tasks: TodayTask[];
   stats: TodayStats;
+  /** 跨体系推荐（按孩子当前难度挑各体系适配的书） */
+  recommend?: RecommendPayload;
 }
 
 export interface ItemDetail {
@@ -194,6 +196,104 @@ export interface LibrarySeries {
   kinds: string[];
 }
 
+
+
+
+/* ---------------- 分级书架 ---------------- */
+
+export interface ShelfLevelSummary {
+  level: string;
+  total: number;
+  finished: number;
+  mastered: number;
+}
+
+export interface ShelfSeriesSummary {
+  id: string;
+  name: string;
+  levels: ShelfLevelSummary[];
+  total: number;
+  finished: number;
+}
+
+export interface ShelfSummary {
+  series: ShelfSeriesSummary[];
+  totals: { books: number; finished: number };
+}
+
+export interface ShelfBookRow {
+  bookId: string;
+  itemId: string;
+  title: string;
+  level: string | null;
+  seriesId: string;
+  readCount: number;
+  finished: number;
+  mastered: number;
+  lastRead: string | null;
+  dueDays: number | null;
+}
+
+export interface ShelfBooksPayload {
+  seriesId: string;
+  level: string | null;
+  books: ShelfBookRow[];
+  total: number;
+  finished: number;
+}
+
+/* ---------------- 动画 / 音频 ---------------- */
+
+export interface MediaCollection {
+  id: string;
+  name: string;
+  category: string;
+  count: number;
+  finished: number;
+  groups: Array<{ id: string; name: string; count: number; finished: number }>;
+}
+
+export interface MediaItem {
+  resourceId: string;
+  name: string;
+  relPath: string;
+  collection: string;
+  collectionName: string;
+  level: string | null;
+  kind: string;
+  size: number;
+  finished: number;
+  playCount: number;
+  position: number | null;
+}
+
+/* ---------------- 跨体系推荐 ---------------- */
+
+export interface RecommendBook {
+  bookId: string;
+  itemId: string;
+  title: string;
+  level: string;
+  readCount: number;
+  finished: number;
+}
+
+export interface RecommendSeries {
+  seriesId: string;
+  seriesName: string;
+  bestLevel: string | null;
+  levelFinished: number;
+  levelTotal: number;
+  seriesTotal: number;
+  seriesFinished: number;
+  books: RecommendBook[];
+}
+
+export interface RecommendPayload {
+  childLevel: string | null;
+  childDifficulty: number | null;
+  series: RecommendSeries[];
+}
 
 /* ---------------- 资源体系 ---------------- */
 
@@ -431,6 +531,26 @@ export const api = {
   },
   library: () => req<LibraryPayload>("/api/library"),
   collections: () => req<CollectionsPayload>("/api/collections"),
+  /* 分级书架 */
+  shelfSummary: () => req<ShelfSummary>("/api/shelf/summary"),
+  shelfBooks: (series: string, level: string) => {
+    const qs = new URLSearchParams({ series, level });
+    return req<ShelfBooksPayload>("/api/shelf/books?" + qs.toString());
+  },
+
+  /* 动画 / 音频 */
+  mediaCollections: (kind: "video" | "audio") =>
+    req<{ kind: string; collections: MediaCollection[]; totals: { collections: number; files: number; finished: number } }>(
+      "/api/media/collections?kind=" + kind
+    ),
+  mediaItems: (kind: "video" | "audio", collection: string, group?: string | null) => {
+    const qs = new URLSearchParams({ kind, collection });
+    if (group) qs.set("group", group);
+    return req<{ items: MediaItem[]; total: number }>("/api/media/items?" + qs.toString());
+  },
+  markMedia: (resourceId: string, finished: boolean) =>
+    postJson<{ ok: boolean }>("/api/media/" + encodeURIComponent(resourceId) + "/progress", { finished }),
+
   /* 极空间 */
   nasStatus: () =>
     req<{ configured: boolean; url: string | null; username: string | null }>("/api/nas/status"),

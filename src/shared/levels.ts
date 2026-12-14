@@ -72,3 +72,47 @@ export function levelDistance(a: Band | null, b: Band | null): number {
   if (d === 1) return 1;
   return 2;
 }
+
+/**
+ * 跨体系难度分（0~100）。
+ *
+ * 为什么需要：孩子读 RAZ B，那牛津树哪一阶适合？推荐要能跨体系挑书，
+ * 不能只在一个体系内比级别（"RAZ B" 和 "ORT 2" 名字不同但难度接近）。
+ *
+ * 这套对应关系是经验值，按两套分级的大致对齐：
+ *   RAZ aa/A  ≈ ORT 1
+ *   RAZ B/C   ≈ ORT 2
+ *   RAZ D/E   ≈ ORT 3
+ *   RAZ F~H   ≈ ORT 4-5
+ *   RAZ I~K   ≈ ORT 6
+ *   RAZ L~N   ≈ ORT 7
+ *   RAZ O~Q   ≈ ORT 8
+ *   RAZ R 以上 ≈ ORT 9+
+ */
+export function difficultyOf(level: string | null | undefined): number | null {
+  const band = bandOf(level);
+  if (!band) return null;
+
+  if (band.system === "raz") {
+    // 29 级均匀铺到 0~100
+    return Math.round((band.index / 28) * 100);
+  }
+  if (band.system === "ort") {
+    return Math.min(100, 6 + (band.index - 1) * 10);
+  }
+  if (band.system === "海尼曼") {
+    return Math.min(100, 5 + (band.index - 1) * 28);
+  }
+  return null;
+}
+
+/** 跨体系距离：0 同一本书难度，越大越不匹配 */
+export function difficultyDistance(a: number | null, b: number | null): number {
+  if (a === null || b === null) return 4;
+  const d = Math.abs(a - b);
+  if (d <= 4) return 0;
+  if (d <= 10) return 1;
+  if (d <= 18) return 2;
+  if (d <= 30) return 3;
+  return 4;
+}

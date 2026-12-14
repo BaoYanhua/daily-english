@@ -15,6 +15,9 @@ import { importV1 } from "./importV1.ts";
 import { buildCoverage } from "./coverage.ts";
 import { buildMaterials } from "./materials.ts";
 import { buildLibrary, buildCollections } from "./library.ts";
+import { buildShelfSummary, buildShelfBooksByLevel } from "./shelfBrowser.ts";
+import { buildMediaCollections, buildMediaItems, markResourceProgress } from "./mediaLibrary.ts";
+import { buildRecommendations } from "./recommend.ts";
 import { WebDavClient } from "./webdav.ts";
 import type { NasConfig } from "./webdav.ts";
 import { PLACEMENT_ITEMS, scorePlacement, saveAssessment, latestAssessment, buildAbility, buildLevelPath } from "./placement.ts";
@@ -400,6 +403,73 @@ export function createApp(opts: AppOptions): http.Server {
         return proxyFromNas(req, res, nas, file.remotePath, mimeOf(file.name));
       }
 
+      /* ---------------- 分级书架（按系列/级别） ---------------- */
+
+      if (p === "/api/shelf/summary" && method === "GET") {
+        const child = ensureChild(db);
+        return sendJson(res, 200, buildShelfSummary(db, child.id));
+      }
+
+      if (p === "/api/shelf/books" && method === "GET") {
+        const child = ensureChild(db);
+        return sendJson(
+          res,
+          200,
+          buildShelfBooksByLevel(
+            db,
+            child.id,
+            url.searchParams.get("series"),
+            url.searchParams.get("level"),
+            Number(url.searchParams.get("limit") ?? 300),
+            Number(url.searchParams.get("offset") ?? 0)
+          )
+        );
+      }
+
+      /* ---------------- 动画 / 音频 ---------------- */
+
+      if (p === "/api/media/collections" && method === "GET") {
+        const child = ensureChild(db);
+        const kind = url.searchParams.get("kind") === "audio" ? "audio" : "video";
+        return sendJson(res, 200, buildMediaCollections(db, child.id, kind));
+      }
+
+      if (p === "/api/media/items" && method === "GET") {
+        const child = ensureChild(db);
+        const kind = url.searchParams.get("kind") === "audio" ? "audio" : "video";
+        return sendJson(
+          res,
+          200,
+          buildMediaItems(db, child.id, kind, {
+            collection: url.searchParams.get("collection"),
+            group: url.searchParams.get("group"),
+            limit: Number(url.searchParams.get("limit") ?? 200),
+            offset: Number(url.searchParams.get("offset") ?? 0),
+          })
+        );
+      }
+
+      const mMediaProgress = /^\/api\/media\/([^/]+)\/progress$/.exec(p);
+      if (mMediaProgress && method === "POST") {
+        const child = ensureChild(db);
+        const body = await readJson(req);
+        const id = decodeURIComponent(mMediaProgress[1]);
+        try {
+          markResourceProgress(db, child.id, id, {
+            finished: body.finished === undefined ? undefined : body.finished !== false,
+            position:
+              body.position === undefined
+                ? undefined
+                : body.position === null
+                ? null
+                : Number(body.position),
+          });
+          return sendJson(res, 200, { ok: true });
+        } catch (e) {
+          return sendJson(res, 404, { error: (e as Error).message });
+        }
+      }
+
       /* ---------------- 书架（实体书 / 任意书） ---------------- */
 
       const shelfPayload = (child: { id: string; level: string | null }) => {
@@ -731,7 +801,11 @@ export function createApp(opts: AppOptions): http.Server {
         const child = ensureChild(db, url.searchParams.get("childId"));
         const raw = url.searchParams.get("date");
         const date = raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : dateKey();
-        return sendJson(res, 200, { child, ...buildToday(db, child.id, child.level, date) });
+        return sendJson(res, 200, {
+          child,
+          ...buildToday(db, child.id, child.level, date),
+          recommend: buildRecommendations(db, child.id, child.level),
+        });
       }
 
       if (p === "/api/today/complete" && method === "POST") {

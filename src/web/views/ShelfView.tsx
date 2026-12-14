@@ -1,138 +1,88 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api.ts";
-import type { BookRow, BookStatus, BooksPayload } from "../api.ts";
+import type { ShelfBooksPayload, ShelfSeriesSummary, ShelfSummary } from "../api.ts";
 
-const STATUS_LABEL: Record<BookStatus, string> = {
-  new: "还没读",
-  learning: "在读",
-  due: "该复习",
-  solid: "达标",
-  mastered: "已掌握",
-};
-
-const FILTERS: Array<{ id: "all" | BookStatus; label: string }> = [
-  { id: "all", label: "全部" },
-  { id: "due", label: "该复习" },
-  { id: "new", label: "还没读" },
-  { id: "learning", label: "在读" },
-  { id: "solid", label: "达标" },
-  { id: "mastered", label: "已掌握" },
-];
-
-function Dots({ n, total }: { n: number; total: number }) {
-  return (
-    <span className="dots" title={n + " / " + total + " 遍"}>
-      {Array.from({ length: total }).map((_, i) => (
-        <i key={i} className={i < n ? "on" : ""} />
-      ))}
-    </span>
-  );
+/** 级别短名：RAZ AA → AA，ORT 3 → 3 阶 */
+function shortLevel(lv: string): string {
+  return lv.replace(/^RAZ\s*/i, "").replace(/^ORT\s*/i, "").replace(/^OPW\s*/i, "");
 }
 
-export default function ShelfView({ onBack, onOpenItem }: { onBack: () => void; onOpenItem?: (itemId: string) => void }) {
-  const [data, setData] = useState<BooksPayload | null>(null);
+function levelLabel(lv: string): string {
+  if (/^ort/i.test(lv)) return lv.replace(/^ort\s*/i, "") + " 阶";
+  return lv.replace(/^raz\s*/i, "").replace(/^RAZ$/i, "RAZ");
+}
+
+function pct(a: number, b: number): number {
+  return b > 0 ? Math.round((a / b) * 100) : 0;
+}
+
+export default function ShelfView({
+  onBack,
+  onOpenItem,
+}: {
+  onBack: () => void;
+  onOpenItem?: (itemId: string) => void;
+}) {
+  const [summary, setSummary] = useState<ShelfSummary | null>(null);
+  const [seriesIdx, setSeriesIdx] = useState(0);
+  const [level, setLevel] = useState<string | null>(null);
+  const [data, setData] = useState<ShelfBooksPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"all" | BookStatus>("all");
-  const [q, setQ] = useState("");
-  const [showAdd, setShowAdd] = useState<"none" | "one" | "bulk">("none");
-  const [title, setTitle] = useState("");
-  const [level, setLevel] = useState("");
-  const [bulk, setBulk] = useState("");
-  const [msg, setMsg] = useState<string | null>(null);
-  const [pendingDiff, setPendingDiff] = useState<BookRow | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  async function reload() {
-    try {
-      setData(await api.books());
-      setError(null);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
+  /* 载入总览 */
   useEffect(() => {
-    void reload();
+    api
+      .shelfSummary()
+      .then((s) => {
+        setSummary(s);
+        // 默认选第一个有未读书的级别
+        const first = s.series[0];
+        if (first) {
+          const lv = first.levels.find((l) => l.finished < l.total) ?? first.levels[0];
+          setLevel(lv ? lv.level : null);
+        }
+      })
+      .catch((e: Error) => setError(e.message));
   }, []);
 
-  const shown = useMemo(() => {
-    const list = data?.books ?? [];
-    const kw = q.trim().toLowerCase();
-    return list.filter((b) => {
-      if (filter !== "all" && b.status !== filter) return false;
-      if (!kw) return true;
-      return (b.title + " " + (b.level ?? "")).toLowerCase().includes(kw);
-    });
-  }, [data, filter, q]);
+  const series: ShelfSeriesSummary | undefined = summary?.series[seriesIdx];
 
-  async function doRead(b: BookRow) {
-    try {
-      setData(await api.logRead(b.id, 10));
-      setPendingDiff(b);
-    } catch (e) {
-      setError((e as Error).message);
+  /* 切系列时自动选一个级别 */
+  useEffect(() => {
+    if (!series) return;
+    const exists = series.levels.some((l) => l.level === level);
+    if (!exists) {
+      const lv = series.levels.find((l) => l.finished < l.total) ?? series.levels[0];
+      setLevel(lv ? lv.level : null);
     }
-  }
+  }, [seriesIdx, series, level]);
 
-  async function rateDifficulty(b: BookRow, difficulty: string) {
-    try {
-      setData(await api.setDifficulty(b.id, difficulty));
-      setPendingDiff(null);
-      setMsg(
-        difficulty === "too_hard" || difficulty === "hard"
-          ? "记下了：这本书偏难，推荐里会往后退一退"
-          : "记下了：难度刚好或偏简单，之后会多推这类"
-      );
-    } catch (e) {
-      setError((e as Error).message);
+  /* 载入该级别下的书 */
+  useEffect(() => {
+    if (!series || !level) {
+      setData(null);
+      return;
     }
-  }
+    let alive = true;
+    setLoading(true);
+    api
+      .shelfBooks(series.id, level)
+      .then((d) => alive && setData(d))
+      .catch((e: Error) => alive && setError(e.message))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [series, level]);
 
-  async function toggleMastered(b: BookRow) {
-    try {
-      setData(await api.setMastered(b.id, !b.mastered));
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
+  const currentLevelInfo = series?.levels.find((l) => l.level === level);
+  const nextUnread = useMemo(() => data?.books.find((b) => b.finished === 0) ?? null, [data]);
+  const dueBooks = useMemo(() => (data?.books ?? []).filter((b) => b.dueDays !== null), [data]);
 
-  async function del(b: BookRow) {
-    if (!window.confirm("删除《" + b.title + "》？朗读记录也会一起删掉。")) return;
-    try {
-      await api.removeBook(b.id);
-      await reload();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
-  async function addOne() {
-    const t = title.trim();
-    if (!t) return;
-    try {
-      await api.addBook({ title: t, level: level.trim() || null });
-      setTitle("");
-      setLevel("");
-      setShowAdd("none");
-      await reload();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
-  async function addMany() {
-    if (!bulk.trim()) return;
-    try {
-      const r = await api.addBulkBooks(bulk);
-      setMsg("批量导入：" + r.added + " 本新增，" + r.skipped + " 本已存在");
-      setBulk("");
-      setShowAdd("none");
-      await reload();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
-  const stats = data?.stats;
+  if (error) return <div className="banner error">{error}</div>;
+  if (!summary) return <div className="empty">加载中…</div>;
+  if (!summary.series.length) return <div className="empty">书架还是空的</div>;
 
   return (
     <>
@@ -140,168 +90,127 @@ export default function ShelfView({ onBack, onOpenItem }: { onBack: () => void; 
         <h1>我的书架</h1>
         <span className="spacer" />
         <span className="pill">
-          共 <b>{data?.books.length ?? 0}</b> 本
+          <b>{summary.totals.books}</b> 本
         </span>
         <span className="pill">
-          🔥 该复习 <b>{stats?.due ?? 0}</b>
+          已读 <b>{summary.totals.finished}</b>
         </span>
-        <button className="btn" onClick={() => setShowAdd(showAdd === "one" ? "none" : "one")}>
-          ＋ 添加单本
-        </button>
-        <button className="btn" onClick={() => setShowAdd(showAdd === "bulk" ? "none" : "bulk")}>
-          批量导入
-        </button>
       </div>
 
-      {error && <div className="banner error">{error}</div>}
-      {msg && <div className="banner warn">{msg}</div>}
+      {/* 系列切换 */}
+      <div className="nav" style={{ marginBottom: 12 }}>
+        {summary.series.map((s, i) => (
+          <button key={s.id} className={seriesIdx === i ? "on" : ""} onClick={() => setSeriesIdx(i)}>
+            {s.name}
+            <span className="chip-sub">
+              {s.finished}/{s.total}
+            </span>
+          </button>
+        ))}
+      </div>
 
-      {pendingDiff && (
-        <div className="diff-bar">
-          <b>《{pendingDiff.title}》读起来怎么样？</b>
-          <div className="row">
-            {[
-              { v: "easy", t: "太简单了" },
-              { v: "right", t: "刚好" },
-              { v: "hard", t: "有点难" },
-              { v: "too_hard", t: "太难了" },
-            ].map((o) => (
-              <button key={o.v} className="chip" onClick={() => void rateDifficulty(pendingDiff, o.v)}>
-                {o.t}
-              </button>
-            ))}
-            <button className="btn ghost" onClick={() => setPendingDiff(null)}>
-              跳过
-            </button>
-          </div>
-        </div>
-      )}
-      {showAdd === "one" && (
-        <div className="vault-block">
-          <h2 className="sec-title">添加一本书</h2>
-          <div className="row">
-            <input
-              className="search"
-              style={{ marginBottom: 0, flex: "1 1 240px" }}
-              placeholder="书名"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && void addOne()}
-            />
-            <input
-              className="search"
-              style={{ marginBottom: 0, flex: "0 1 120px" }}
-              placeholder="级别（可选）"
-              value={level}
-              onChange={(e) => setLevel(e.target.value)}
-            />
-            <button className="btn primary" onClick={() => void addOne()}>
-              添加
-            </button>
-          </div>
-        </div>
-      )}
-
-      {showAdd === "bulk" && (
-        <div className="vault-block">
-          <h2 className="sec-title">批量导入</h2>
-          <p className="saved-hint" style={{ marginTop: -4 }}>
-            每行一本，可以写成 <code>书名 | RAZ B</code>，也可以只写书名。
-          </p>
-          <textarea
-            className="search"
-            style={{ minHeight: 120, fontFamily: "ui-monospace, monospace" }}
-            placeholder={"My Cat | RAZ B\nThe Dog | RAZ B\nPush | ORT 3"}
-            value={bulk}
-            onChange={(e) => setBulk(e.target.value)}
-          />
-          <div className="row">
-            <button className="btn primary" onClick={() => void addMany()}>
-              导入
-            </button>
-          </div>
-        </div>
-      )}
-
-      {data && data.books.length === 0 && (
-        <div className="empty">
-          书架还是空的。
-          <br />
-          可以点右上角「添加单本」，或者在「设置备份」里导入 v1 的备份（103 本书会一次迁过来）。
-        </div>
-      )}
-
-      {data && data.books.length > 0 && (
-        <>
-          <div className="row" style={{ marginBottom: 12 }}>
-            <input
-              className="search"
-              style={{ marginBottom: 0, flex: "1 1 220px" }}
-              placeholder="搜书名"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            {FILTERS.map((f) => (
+      {/* 级别导航：每个级别带进度条 */}
+      {series && (
+        <div className="level-bar">
+          {series.levels.map((l) => {
+            const p = pct(l.finished, l.total);
+            return (
               <button
-                key={f.id}
-                className={"chip" + (filter === f.id ? " on" : "")}
-                onClick={() => setFilter(f.id)}
+                key={l.level}
+                className={"level-chip" + (level === l.level ? " on" : "") + (p === 100 ? " done" : "")}
+                onClick={() => setLevel(l.level)}
+                title={`${l.level}：已读 ${l.finished} / 共 ${l.total}`}
               >
-                {f.label}
-                {f.id !== "all" && stats ? " " + stats[f.id as BookStatus] : ""}
+                <span className="level-name">{levelLabel(l.level)}</span>
+                <span className="level-count">
+                  {l.finished}/{l.total}
+                </span>
+                <span className="level-progress">
+                  <i style={{ width: p + "%" }} />
+                </span>
               </button>
-            ))}
-          </div>
+            );
+          })}
+        </div>
+      )}
 
-          <ul className="book-list">
-            {shown.map((b) => (
-              <li key={b.id} className={"book " + b.status}>
-                <div className="book-main">
-                  <div className="book-title">
-                    <b>{b.title}</b>
-                    {b.level && <span className="tag lv">{b.level}</span>}
-                    <span className={"tag st-" + b.status}>{STATUS_LABEL[b.status]}</span>
-                  </div>
-                  <div className="book-meta">
-                    <Dots n={b.readCount} total={b.target_reads} />
-                    <span>读 {b.readCount} 遍</span>
-                    {b.lastRead && <span>上次 {b.lastRead}</span>}
-                    {b.nextReview && <span>下次 {b.nextReview}</span>}
-                    {b.daysOverdue > 0 && <span className="overdue">逾期 {b.daysOverdue} 天</span>}
-                    {b.lastDifficulty === "too_hard" && <span className="overdue">上次：太难</span>}
-                    {b.lastDifficulty === "hard" && <span className="overdue">上次：偏难</span>}
-                    {b.lastDifficulty === "easy" && <span style={{ color: "#14743f" }}>上次：太简单</span>}
-                  </div>
-                </div>
-                <div className="row">
-                  {b.item_id && onOpenItem && (
-                    <button className="btn primary" onClick={() => onOpenItem(b.item_id!)}>
-                      去读
+      {/* 当前级别概览 + 快速入口 */}
+      {series && currentLevelInfo && (
+        <div className="level-head">
+          <div>
+            <b>{currentLevelInfo.level}</b>
+            <span className="saved-hint" style={{ marginLeft: 8 }}>
+              已读 {currentLevelInfo.finished} / 共 {currentLevelInfo.total}
+              {currentLevelInfo.mastered > 0 && " · 掌握 " + currentLevelInfo.mastered}
+            </span>
+          </div>
+          <span className="spacer" />
+          {dueBooks.length > 0 && (
+            <span className="tag warm">待复习 {dueBooks.length}</span>
+          )}
+          {nextUnread && onOpenItem && (
+            <button className="btn primary" onClick={() => onOpenItem(nextUnread.itemId)}>
+              继续读：{nextUnread.title}
+            </button>
+          )}
+        </div>
+      )}
+
+      {loading && <div className="empty">加载中…</div>}
+
+      {/* 书列表 */}
+      {data && (
+        <>
+          {dueBooks.length > 0 && (
+            <section className="vault-block" style={{ marginBottom: 14 }}>
+              <h2 className="sec-title">该复习了（{dueBooks.length}）</h2>
+              <ul className="book-grid">
+                {dueBooks.map((b) => (
+                  <li key={b.bookId} className="book-card due">
+                    <div className="book-title">{b.title}</div>
+                    <div className="book-meta">
+                      <span className="tag lv">{b.level}</span>
+                      <span className="due-text">逾期 {b.dueDays} 天</span>
+                    </div>
+                    <button className="btn primary small" onClick={() => onOpenItem?.(b.itemId)}>
+                      复习
                     </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <ul className="book-grid">
+            {data.books.map((b) => (
+              <li key={b.bookId} className={"book-card" + (b.finished ? " read" : "")}>
+                <div className="book-title">{b.title}</div>
+                <div className="book-meta">
+                  <span className="tag lv">{b.level}</span>
+                  {b.finished ? (
+                    <span className="tag ok">已读 {b.readCount} 遍</span>
+                  ) : (
+                    <span className="tag">还没读</span>
                   )}
-                  <button className={"btn" + (b.item_id ? " ghost" : " primary")} onClick={() => void doRead(b)}>
-                    记一遍
-                  </button>
-                  <button className="btn ghost" onClick={() => void toggleMastered(b)}>
-                    {b.mastered ? "取消掌握" : "已掌握"}
-                  </button>
-                  <button className="btn ghost" onClick={() => void del(b)}>
-                    删除
-                  </button>
+                  {b.dueDays !== null && <span className="due-text">逾期 {b.dueDays} 天</span>}
                 </div>
+                <button
+                  className={"btn small " + (b.finished ? "ghost" : "primary")}
+                  onClick={() => onOpenItem?.(b.itemId)}
+                >
+                  {b.finished ? "再读一遍" : "开始读"}
+                </button>
               </li>
             ))}
           </ul>
-
-          {shown.length === 0 && <div className="empty">这个筛选下没有书</div>}
         </>
       )}
 
-      <div className="row" style={{ marginTop: 20 }}>
-        <button className="btn ghost" onClick={onBack}>
-          ← 返回今日
-        </button>
-      </div>
+      {data && data.books.length === 0 && <div className="empty">这个级别下还没有书</div>}
+
+      <p className="saved-hint" style={{ marginTop: 18 }}>
+        读完会自动记录遍数和下次复习时间。读满 3 遍算掌握。
+      </p>
     </>
   );
 }

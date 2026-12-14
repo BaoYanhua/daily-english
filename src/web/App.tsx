@@ -10,11 +10,12 @@ import PhonicsView from "./views/PhonicsView.tsx";
 import SettingsView from "./views/SettingsView.tsx";
 import PlacementView from "./views/PlacementView.tsx";
 import MaterialsView from "./views/MaterialsView.tsx";
+import MediaView from "./views/MediaView.tsx";
 import GrowthView from "./views/GrowthView.tsx";
 import ItemView from "./views/ItemView.tsx";
 
 type Tab =
-  | "today" | "shelf" | "phonics"
+  | "today" | "shelf" | "cartoon" | "audio" | "phonics"
   | "vault" | "materials"
   | "catalog" | "map" | "logs" | "settings";
 type View = { t: "tab"; tab: Tab; sub?: string } | { t: "item"; itemId: string };
@@ -25,6 +26,8 @@ const MENU_GROUPS: Array<{ label: string; items: Array<{ id: Tab; icon: string; 
     items: [
       { id: "today", icon: "📅", label: "今日任务" },
       { id: "shelf", icon: "📚", label: "我的书架" },
+      { id: "cartoon", icon: "📺", label: "动画" },
+      { id: "audio", icon: "🎧", label: "音频" },
       { id: "phonics", icon: "🔤", label: "拼读闯关" },
     ],
   },
@@ -220,6 +223,10 @@ export default function App() {
             onRetry={() => void loadToday()}
           />
         )}
+
+        {view.t === "tab" && view.tab === "cartoon" && <MediaView kind="video" />}
+
+        {view.t === "tab" && view.tab === "audio" && <MediaView kind="audio" />}
 
         {view.t === "tab" && view.tab === "shelf" && (
           <ShelfView onBack={backToToday} onOpenItem={(itemId) => setView({ t: "item", itemId })} />

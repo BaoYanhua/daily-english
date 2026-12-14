@@ -1647,3 +1647,392 @@ iframe.pdf {
     order: 2;
   }
 }
+
+/* ---------- 级别导航条 ---------- */
+
+.level-bar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 4px 0 10px;
+  scrollbar-width: thin;
+}
+
+.level-chip {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 66px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.level-chip:hover {
+  border-color: #c8d3ea;
+}
+
+.level-chip.on {
+  background: #2f6aff;
+  border-color: #2f6aff;
+  color: #fff;
+}
+
+.level-chip.done:not(.on) {
+  border-color: #bfe6cf;
+  background: #f2fbf5;
+}
+
+.level-name {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.level-count {
+  font-size: 10px;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+.level-progress {
+  display: block;
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+}
+
+.level-chip.on .level-progress {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.level-progress i {
+  display: block;
+  height: 100%;
+  background: #2fbf71;
+  border-radius: 2px;
+}
+
+.level-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #f6f8fe;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+/* ---------- 书卡片网格 ---------- */
+
+.book-grid {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.book-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 108px;
+}
+
+.book-card.read {
+  border-color: #d6e6dc;
+  background: #fbfdfb;
+}
+
+.book-card.due {
+  border-color: #f0d6b8;
+  background: #fffaf3;
+}
+
+.book-title {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.35;
+  flex: 1;
+}
+
+.book-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.due-text {
+  font-size: 11px;
+  color: #b4690e;
+}
+
+/* ---------- 媒体列表 ---------- */
+
+.media-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.media-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+  font-size: 13px;
+}
+
+.media-list li:last-child {
+  border-bottom: none;
+}
+
+.media-list li.watched {
+  background: #fbfdfb;
+}
+
+.media-list li:hover {
+  background: #f7f9ff;
+}
+
+.play-btn {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  background: #2f6aff;
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.play-btn:hover {
+  background: #1d55e0;
+}
+
+.media-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-size {
+  flex: none;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-progress {
+  display: inline-block;
+  width: 28px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.12);
+  margin-left: 4px;
+  vertical-align: middle;
+  overflow: hidden;
+}
+
+.mini-progress i {
+  display: block;
+  height: 100%;
+  background: #2fbf71;
+}
+
+/* ---------- 播放器 ---------- */
+
+.player-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(12, 18, 32, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+  padding: 24px;
+}
+
+.player-box {
+  background: #0f1626;
+  border-radius: 16px;
+  max-width: min(1000px, 94vw);
+  width: 100%;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #e8edf7;
+}
+
+.player-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  font-size: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.player-head b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-media {
+  width: 100%;
+  max-height: calc(92vh - 110px);
+  background: #000;
+}
+
+.player-audio {
+  width: 100%;
+  margin: 40px 16px;
+}
+
+.player-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.player-foot .saved-hint {
+  color: rgba(232, 237, 247, 0.6);
+}
+
+/* ---------- 小工具类 ---------- */
+
+.btn.small {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.tag.ok {
+  background: #e8f7ee;
+  color: #14743f;
+  border-color: #c9ecd8;
+}
+
+.tag.warm {
+  background: #fff4e5;
+  color: #a35c00;
+  border-color: #f3dcb8;
+}
+
+@media (max-width: 880px) {
+  .level-chip {
+    min-width: 58px;
+  }
+  .book-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+  .media-list li {
+    flex-wrap: wrap;
+  }
+  .media-name {
+    width: 100%;
+    order: 2;
+  }
+}
+
+/* ---------- 今日跨体系推荐 ---------- */
+
+.rec-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.rec-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rec-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rec-head b {
+  font-size: 15px;
+}
+
+.rec-progress {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.rec-books {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rec-book {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #f8faff;
+  cursor: pointer;
+  text-align: left;
+  font-size: 13px;
+}
+
+.rec-book:hover {
+  border-color: #cfd9f0;
+  background: #eef3ff;
+}
+
+.rec-book-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rec-more {
+  align-self: flex-start;
+  margin-top: 2px;
+}

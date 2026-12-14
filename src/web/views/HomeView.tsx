@@ -134,16 +134,8 @@ export default function HomeView({
   onToggle,
   onRetry,
 }: Props) {
-  const [suggest, setSuggest] = useState<BookRow[]>([]);
   const [celebrate, setCelebrate] = useState(false);
   const wasAllDone = useRef(false);
-
-  useEffect(() => {
-    api
-      .books()
-      .then((d) => setSuggest(d.suggest))
-      .catch(() => undefined);
-  }, [today]);
 
   useEffect(() => {
     if (today?.stats.allDone && !wasAllDone.current) {
@@ -242,37 +234,46 @@ export default function HomeView({
         ))}
       </div>
 
-      {suggest.length > 0 && (
+      {today?.recommend && today.recommend.series.length > 0 && (
         <section style={{ marginTop: 22 }}>
           <h2 className="sec-title">
             今天推荐读
             <span className="saved-hint" style={{ fontWeight: 400 }}>
-              {suggest[0].daysOverdue > 0 ? "到期复习优先" : "还没读过的书"}
+              按 {today.child.level} 级 · 各体系适配书目
             </span>
           </h2>
-          <ul className="book-list">
-            {suggest.map((b) => (
-              <li key={b.id} className={"book " + b.status}>
-                <div className="book-main">
-                  <div className="book-title">
-                    <b>{b.title}</b>
-                    {b.level && <span className="tag lv">{b.level}</span>}
-                    {b.daysOverdue > 0 && <span className="overdue">逾期 {b.daysOverdue} 天</span>}
-                  </div>
-                  <div className="book-meta">
-                    <span>读 {b.readCount} 遍</span>
-                    {b.nextReview && <span>下次 {b.nextReview}</span>}
-                  </div>
+          <div className="rec-grid">
+            {today.recommend.series.map((s) => (
+              <div key={s.seriesId} className="rec-card">
+                <div className="rec-head">
+                  <b>{s.seriesName}</b>
+                  <span className="tag lv">{s.bestLevel ?? "—"}</span>
                 </div>
-                <button className="btn primary" onClick={onOpenBooks}>
-                  去书架
+                <div className="rec-progress">
+                  这一级已读 {s.levelFinished}/{s.levelTotal}
+                </div>
+                <ul className="rec-books">
+                  {s.books.map((b) => (
+                    <li key={b.bookId}>
+                      <button className="rec-book" onClick={() => onOpenItem(b.itemId)}>
+                        <span className="rec-book-title">{b.title}</span>
+                        {b.finished ? (
+                          <span className="tag ok">读过</span>
+                        ) : (
+                          <span className="tag">新</span>
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <button className="btn ghost small rec-more" onClick={onOpenBooks}>
+                  查看 {s.seriesName} 全部 →
                 </button>
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
         </section>
       )}
-
       <div className="row" style={{ marginTop: 18 }}>
         <button className="btn" onClick={onBrowse}>
           打开书架
