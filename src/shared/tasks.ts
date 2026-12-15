@@ -24,7 +24,7 @@ export const TASK_DEFS: TaskDef[] = [
     name: "读一本书",
     icon: "📖",
     minutes: 15,
-    hint: "① 听一遍 → ② 看图读一遍 → ③ 跟读 2 句",
+    hint: "① 听一遍 → ② 看图读一遍",
   },
   { id: "phonics", name: "拼读闯关", icon: "🔤", minutes: 5, hint: "字母音 + 简单 CVC 词，少量但每天" },
   { id: "sight", name: "高频词", icon: "✨", minutes: 3, hint: "过 5–10 个 Dolch 高频词，看到能读出来" },
@@ -59,7 +59,6 @@ export interface TaskStepDef {
 export const READ_STEPS: TaskStepDef[] = [
   { id: "listen", name: "听一遍", icon: "🎧" },
   { id: "read", name: "看图读一遍", icon: "📖" },
-  { id: "speak", name: "跟读 2 句", icon: "🎙️" },
 ];
 
 /** 跟读要录几句才算过 */

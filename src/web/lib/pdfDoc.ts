@@ -42,10 +42,10 @@ function loadDoc(url: string): Promise<pdfjsLib.PDFDocumentProxy> {
  * 渲染一张书页，返回 JPEG dataURL。
  * @param pdfUrl 正文 PDF 的地址（/media/:assetId）
  * @param box    裁剪区域（归一化 0..1，y 从顶部）
- * @param targetWidth 输出宽度（像素）
+ * @param targetLong 输出长边的像素数（横版按宽、竖版按高，保证不同开本的书页渲染出来一样大）
  */
-export async function renderBookPage(pdfUrl: string, box: PageBox, targetWidth = 900): Promise<string> {
-  const key = pdfUrl + "#" + box.pdfPage + "-" + [box.x0, box.y0, box.x1, box.y1].join(",") + "-" + box.rotate + "-" + targetWidth;
+export async function renderBookPage(pdfUrl: string, box: PageBox, targetLong = 1100): Promise<string> {
+  const key = pdfUrl + "#" + box.pdfPage + "-" + [box.x0, box.y0, box.x1, box.y1].join(",") + "-" + box.rotate + "-" + targetLong;
   const cached = imgCache.get(key);
   if (cached) return cached;
 
@@ -55,7 +55,9 @@ export async function renderBookPage(pdfUrl: string, box: PageBox, targetWidth =
   // 先按 1 倍算页面尺寸，再缩放到目标宽度
   const base = page.getViewport({ scale: 1 });
   const cropW = Math.max(0.05, box.x1 - box.x0) * base.width;
-  const scale = targetWidth / cropW;
+  const cropH = Math.max(0.05, box.y1 - box.y0) * base.height;
+  // 按长边缩放：横版书按宽、竖版书按高 —— 不同开本的书页渲染出来大小一致
+  const scale = targetLong / Math.max(cropW, cropH);
   const viewport = page.getViewport({ scale });
 
   const full = document.createElement("canvas");

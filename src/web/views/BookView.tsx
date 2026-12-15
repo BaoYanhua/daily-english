@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, mediaUrl } from "../api.ts";
 import type { BookPack, ItemDetail } from "../api.ts";
 import { renderBookPage } from "../lib/pdfDoc.ts";
-import ReadAlong from "../components/ReadAlong.tsx";
+import { BOOK_TABS } from "../../shared/bookTabs.ts";
 
 interface Props {
   itemId: string;
@@ -12,17 +12,7 @@ interface Props {
   onChanged?: () => void;
 }
 
-type Tab = "listen" | "picture" | "follow" | "practice" | "plan" | "other";
-
-const ROLE_LABEL: Record<string, string> = {
-  audio: "朗读音频",
-  book: "正文",
-  book_alt: "另一版正文",
-  book_ds: "双面打印版",
-  plan: "家长教案",
-  workbook: "练习册",
-  worksheet: "练习页",
-};
+type Tab = "listen" | "picture";
 
 interface StepState {
   id: string;
@@ -34,13 +24,11 @@ interface StepState {
 /**
  * 一本书的学习页。
  *
- * 四个入口：
- *   📖 看绘本 —— 纯看图，自己翻页（从封面开始）
- *   🎧 听读   —— 音频 + 自己翻页（不强制跟页走，听到哪翻到哪）
- *   🎙️ 逐句跟读 —— 一句一句听、录、回放
- *   ✏️ 做练习 / 📋 家长教案 / 其他版本
+ * 只有两个模式（这两个是核心，其他都先不做）：
+ *   📖 看绘本 —— 纯看图，自己翻页（从封面开始；← → 键也能翻）
+ *   🎧 听读   —— 播放整本音频 + 自己翻页
  *
- * 三步：听一遍 → 看图读一遍 → 跟读 2 句，全部做完「读一本书」任务自动完成。
+ * 两步：听一遍 → 看图读一遍。全部做完「读一本书」任务自动完成。
  */
 export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Props) {
   const [detail, setDetail] = useState<ItemDetail | null>(null);
@@ -72,7 +60,7 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
         if (!alive) return;
         setDetail(d);
         setPack(p);
-        // 从封面开始翻（书页 1）
+        // 从封面开始翻
         setPageNo(p.pages[0]?.page ?? 1);
       })
       .catch((e: Error) => alive && setError(e.message));
@@ -116,7 +104,7 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
     }
     let alive = true;
     setPageLoading(true);
-    renderBookPage(mediaUrl(pdfAssetId), box, 900)
+    renderBookPage(mediaUrl(pdfAssetId), box)
       .then((url) => {
         if (!alive) return;
         setPageImg(url);
@@ -132,7 +120,7 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
     };
   }, [pdfAssetId, pack, pageNo]);
 
-  /* ---------- 翻页快捷键（看绘本时左右方向键） ---------- */
+  /* ---------- 翻页 ---------- */
   const pageList = useMemo(() => pack?.pages ?? [], [pack]);
   const curPageIdx = pageList.findIndex((p) => p.page === pageNo);
 
@@ -153,8 +141,6 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
   }, [tab, curPageIdx, pageList]);
 
   /* ---------- 音频 ---------- */
-  const sentences = pack?.sentences ?? [];
-
   function togglePlay() {
     const el = audioRef.current;
     if (!el) return;
@@ -167,13 +153,7 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
     const el = audioRef.current;
     const dur = el?.duration ?? 0;
     try {
-      await api.saveProgress({
-        itemId,
-        position: dur,
-        finished: true,
-        step: "listen",
-        countPlay: true,
-      });
+      await api.saveProgress({ itemId, position: dur, finished: true, step: "listen", countPlay: true });
       setMsg("「听一遍」完成 ✓");
       refreshSteps();
     } catch (e) {
@@ -202,11 +182,6 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
     }
   }
 
-  const assets = detail?.assets ?? [];
-  const practiceAssets = assets.filter((a) => a.role === "worksheet" || a.role === "workbook");
-  const planAssets = assets.filter((a) => a.role === "plan");
-  const otherAssets = assets.filter((a) => a.role === "book_alt" || a.role === "book_ds" || a.role === "book");
-
   if (error && !detail) return <div className="banner error">{error}</div>;
   if (!detail || !pack) return <div className="empty">加载中…</div>;
 
@@ -214,7 +189,6 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
   const level = detail.item.level ?? "";
   const progress = detail.progress;
   const totalPages = pageList.length;
-  const lastPageNo = pageList[pageList.length - 1]?.page ?? pageNo;
 
   return (
     <div className="bookview">
@@ -231,17 +205,15 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
         ) : null}
       </div>
 
-      {/* 今天这本书的三步进度 */}
+      {/* 今天这本书的步骤进度 */}
       {steps.length > 0 && (
         <div className="step-strip">
           {steps.map((s, i) => (
             <button
               key={s.id}
               className={"step-chip" + (s.done ? " done" : "")}
-              onClick={() => {
-                if (s.id === "speak") setTab("follow");
-                else setTab("listen");
-              }}
+              onClick={() => setTab("listen")}
+              title={s.id === "listen" ? "去听读" : "去写绘本"}
             >
               <span className="step-no">{s.done ? "✓" : i + 1}</span>
               {s.name}
@@ -251,33 +223,20 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
         </div>
       )}
 
-      {/* 学习动作 tabs */}
+      {/* 两个模式 */}
       <div className="book-tabs">
-        <button className={"book-tab" + (tab === "picture" ? " on" : "")} onClick={() => setTab("picture")}>
-          📖 看绘本
-        </button>
-        <button className={"book-tab" + (tab === "listen" ? " on" : "")} onClick={() => setTab("listen")}>
-          🎧 听读
-        </button>
-        <button className={"book-tab" + (tab === "follow" ? " on" : "")} onClick={() => setTab("follow")}>
-          🎙️ 逐句跟读
-        </button>
-        {practiceAssets.length > 0 && (
-          <button className={"book-tab" + (tab === "practice" ? " on" : "")} onClick={() => setTab("practice")}>
-            ✏️ 做练习 <span className="tab-n">{practiceAssets.length}</span>
+        {BOOK_TABS.map((t) => (
+          <button
+            key={t.id}
+            className={"book-tab" + (tab === t.id ? " on" : "")}
+            onClick={() => setTab(t.id)}
+          >
+            {t.icon} {t.label}
           </button>
-        )}
-        {planAssets.length > 0 && (
-          <button className={"book-tab" + (tab === "plan" ? " on" : "")} onClick={() => setTab("plan")}>
-            📋 家长教案
-          </button>
-        )}
-        <button className={"book-tab" + (tab === "other" ? " on" : "")} onClick={() => setTab("other")}>
-          其他版本 / 打印版
-        </button>
+        ))}
       </div>
 
-      {/* ---------------- 纯看绘本：自己翻 ---------------- */}
+      {/* ---------------- 看绘本：纯图，自己翻 ---------------- */}
       {tab === "picture" && (
         <div className="picture-body">
           <div className="picture-stage">
@@ -290,11 +249,13 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
             >
               ‹
             </button>
-            {pageImg ? (
-              <img className="page-img big" src={pageImg} alt={"第 " + pageNo + " 页"} />
-            ) : (
-              <div className="empty">{pageLoading ? "书页加载中…" : "这本书还没有渲染出书页"}</div>
-            )}
+            <div className="page-box">
+              {pageImg ? (
+                <img className="page-img" src={pageImg} alt={"第 " + pageNo + " 页"} />
+              ) : (
+                <div className="empty">{pageLoading ? "书页加载中…" : "这本书还没有渲染出书页"}</div>
+              )}
+            </div>
             <button
               className="page-turn next"
               disabled={curPageIdx < 0 || curPageIdx >= pageList.length - 1}
@@ -334,11 +295,31 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
       {tab === "listen" && (
         <div className="listen-body">
           <div className="listen-page">
-            {pageImg ? (
-              <img className="page-img" src={pageImg} alt={"第 " + pageNo + " 页"} />
-            ) : (
-              <div className="empty">{pageLoading ? "书页加载中…" : "这本书还没有渲染出书页"}</div>
-            )}
+            <button
+              className="page-turn prev"
+              disabled={curPageIdx <= 0}
+              onClick={() => goPage(curPageIdx - 1)}
+              aria-label="上一页"
+              title="上一页（←）"
+            >
+              ‹
+            </button>
+            <div className="page-box">
+              {pageImg ? (
+                <img className="page-img" src={pageImg} alt={"第 " + pageNo + " 页"} />
+              ) : (
+                <div className="empty">{pageLoading ? "书页加载中…" : "这本书还没有渲染出书页"}</div>
+              )}
+            </div>
+            <button
+              className="page-turn next"
+              disabled={curPageIdx < 0 || curPageIdx >= pageList.length - 1}
+              onClick={() => goPage(curPageIdx + 1)}
+              aria-label="下一页"
+              title="下一页（→）"
+            >
+              ›
+            </button>
           </div>
 
           <div className="listen-side">
@@ -384,74 +365,6 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
               {msg && <span className="saved-hint">{msg}</span>}
             </div>
           </div>
-        </div>
-      )}
-
-      {/* ---------------- 跟读 ---------------- */}
-      {tab === "follow" && (
-        <ReadAlong
-          itemId={itemId}
-          pack={pack}
-          onBack={() => setTab("listen")}
-          onRecorded={() => void refreshSteps()}
-        />
-      )}
-
-      {/* ---------------- 练习 ---------------- */}
-      {tab === "practice" && (
-        <div className="asset-block">
-          <p className="saved-hint">配套的练习页和练习册，可以打印出来写，也可以直接在电脑上看。</p>
-          {practiceAssets.map((a) => (
-            <div className="asset-row" key={a.id}>
-              <span className="asset-name">{ROLE_LABEL[a.role] ?? a.role}</span>
-              <a className="btn small" href={mediaUrl(a.id)} target="_blank" rel="noreferrer">
-                在新窗口打开
-              </a>
-            </div>
-          ))}
-          {practiceAssets[0] && (
-            <iframe
-              className="asset-pdf"
-              src={mediaUrl(practiceAssets[0].id) + "#toolbar=0&navpanes=0"}
-              title="练习"
-            />
-          )}
-        </div>
-      )}
-
-      {/* ---------------- 教案 ---------------- */}
-      {tab === "plan" && (
-        <div className="asset-block">
-          <p className="saved-hint">给家长看的教案：这本讲了什么、可以怎么带读、可以问什么问题。</p>
-          {planAssets.map((a) => (
-            <div className="asset-row" key={a.id}>
-              <span className="asset-name">{ROLE_LABEL[a.role] ?? a.role}</span>
-              <a className="btn small" href={mediaUrl(a.id)} target="_blank" rel="noreferrer">
-                在新窗口打开
-              </a>
-            </div>
-          ))}
-          {planAssets[0] && (
-            <iframe className="asset-pdf" src={mediaUrl(planAssets[0].id) + "#toolbar=0&navpanes=0"} title="教案" />
-          )}
-        </div>
-      )}
-
-      {/* ---------------- 其他版本 ---------------- */}
-      {tab === "other" && (
-        <div className="asset-block">
-          <p className="saved-hint">
-            同一本书的其它文件。双面打印版里有一半页面是上下颠倒的——那是给双面打印准备的，不用在这里看。
-          </p>
-          {otherAssets.map((a) => (
-            <div className="asset-row" key={a.id}>
-              <span className="asset-name">{ROLE_LABEL[a.role] ?? a.role}</span>
-              <a className="btn small" href={mediaUrl(a.id)} target="_blank" rel="noreferrer">
-                在新窗口打开
-              </a>
-            </div>
-          ))}
-          {otherAssets.length === 0 && <div className="empty">没有其它版本</div>}
         </div>
       )}
 

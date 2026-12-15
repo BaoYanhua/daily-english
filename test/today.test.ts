@@ -286,7 +286,7 @@ test("日历：二月天数正确", () => {
   }
 });
 
-/* ---------------- 合并后：读一本书的三步 ---------------- */
+/* ---------------- 合并后：读一本书的两步 ---------------- */
 
 /** 造一本有音频的 RAZ 书 */
 function seedReadable(db: DatabaseSync, itemId = "it_readable") {
@@ -302,7 +302,7 @@ function seedReadable(db: DatabaseSync, itemId = "it_readable") {
   return itemId;
 }
 
-test("读一本书：先听、再读、再跟读——三步齐了任务才完成", () => {
+test("读一本书：先听、再读——两步齐了任务才完成（跟读已去掉）", () => {
   const env = makeEnv();
   try {
     const child = ensureChild(env.db);
@@ -313,20 +313,15 @@ test("读一本书：先听、再读、再跟读——三步齐了任务才完�
     markStep(env.db, child.id, "read", "listen", itemId, date);
     let today = buildToday(env.db, child.id, child.level, date);
     let read = today.tasks.find((t) => t.id === "read")!;
-    assert.equal(read.steps.length, 3);
+    assert.equal(read.steps.length, 2, "只剩两步：听一遍 + 看图读一遍");
     assert.equal(read.steps.filter((s) => s.done).length, 1);
     assert.equal(read.done, false, "只听完不算完成");
 
     markStep(env.db, child.id, "read", "read", itemId, date);
     today = buildToday(env.db, child.id, child.level, date);
     read = today.tasks.find((t) => t.id === "read")!;
-    assert.equal(read.done, false, "两步也不够");
-
-    markStep(env.db, child.id, "read", "speak", itemId, date);
-    today = buildToday(env.db, child.id, child.level, date);
-    read = today.tasks.find((t) => t.id === "read")!;
     assert.equal(read.steps.every((s) => s.done), true);
-    assert.equal(read.done, true, "三步齐了自动完成");
+    assert.equal(read.done, true, "两步齐了自动完成");
     assert.equal(today.stats.done, 1);
   } finally {
     env.close();
@@ -348,7 +343,7 @@ test("状态统一：今日任务打了勾，进度表也要变成已读", () =>
 
     const p = env.db.prepare("SELECT finished FROM progress WHERE child_id = ? AND item_id = ?").get(child.id, itemId) as { finished: number };
     assert.equal(p.finished, 1, "对齐后 progress.finished=1，书架才会显示已读");
-    assert.equal(doneSteps(env.db, child.id, date).size, 3, "老口径的读完 = 三步都做了");
+    assert.equal(doneSteps(env.db, child.id, date).size, 2, "老口径的读完 = 两步都做了");
   } finally {
     env.close();
   }
