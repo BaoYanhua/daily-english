@@ -49,6 +49,21 @@ npm run dev            # API :8080 + Vite :5173
 | `MEDIA_DIR` | `./media` | 内置素材目录，只读 |
 | `APP_PASSWORD` | 空 | 设置了就要求访问密码（分享给亲友时用） |
 
+### NAS 连接配置（`data/nas.json`，不入库）
+
+极空间 WebDAV 的地址 / 账号 / 密码 / 资料根目录都写在 `data/nas.json`（`data/` 在 `.gitignore` 里，不会被提交）：
+
+```json
+{
+  "url": "http://<你的NAS地址>:5005",
+  "username": "你的账号",
+  "password": "你的密码",
+  "root": "/<账号>/英语资料"
+}
+```
+
+`root` 是资料根目录（跟 NAS 账号绑定的那段路径），导入 / 修复脚本都从这里读，不再写死在代码里。
+
 ---
 
 ## 日常启动（每天怎么用）
@@ -206,7 +221,7 @@ NAS 上 31 个 zip 是 RAZ 全级别（AA~Z2）。用专用脚本一次导入：
 ```bash
 # 1. 从极空间下载（增量，已下载的跳过）
 node scripts/sync-nas.ts \
-  --from "/YOUR_NAS_ACCOUNT/英语资料/RAZ 全套资源(含练习答案）/RAZ 2000册" \
+  --from "/RAZ 全套资源(含练习答案）/RAZ 2000册" \
   --to "D:\英语资料\RAZ\packs" --ext zip
 
 # 2. 解压 + 入库（--reset 会先清空旧书目）
@@ -539,9 +554,9 @@ node scripts/extract-sentences.ts     # 抽句子 + 书页布局（pdf.js，1867
 | book_ds | 双面打印版（一半倒置） | 只做「下载打印」用，不在线看 |
 
 **4. 动画/音频不能播放 → 极空间 IP 变了**
-- 根因：`data/nas.json` 里是 `NAS_IP`，DHCP 把 NAS 换到了 `NAS_IP`
+- 根因：`data/nas.json` 里记的地址和 DHCP 新分给 NAS 的地址对不上
 - 改了 `nas.json` 的 url，重启后 `/resources/<id>/file` 恢复 206（video/mp4、audio/mpeg）
-- 以后 NAS 再换 IP：扫一下局域网 5005 端口能找到（这次就是 `NAS_IP`）
+- 以后 NAS 再换 IP：把 `data/nas.json` 的 url 改成新地址即可（局域网里扫 5005 端口能找到）
 
 ### 2026-12-18：NAS 重扫 + 动画菜单重做 + 学习路线
 

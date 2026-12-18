@@ -1,6 +1,6 @@
 {
  "generated": "2026-12-18T02:33:13.897Z",
- "root": "/YOUR_NAS_ACCOUNT/英语资料/",
+ "root": "<资料根目录>（data/nas.json 的 root）",
  "total": {
   "files": 58634,
   "sizeGB": 2476.5

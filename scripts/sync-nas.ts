@@ -2,8 +2,10 @@
  * 从极空间同步文件到本地。
  *
  * 用法：
- *   node scripts/sync-nas.ts --from "/YOUR_NAS_ACCOUNT/英语资料/RAZ 全套资源(含练习答案）/RAZ 2000册" \
+ *   node scripts/sync-nas.ts --from "/RAZ 全套资源(含练习答案）/RAZ 2000册" \
  *                            --to "D:\英语资料\RAZ\packs" [--ext zip] [--concurrency 3]
+ *
+ * --from 写「相对资料根目录」的路径即可（资料根目录 = data/nas.json 里的 root，不入库）。
  *
  * 已经存在且大小一致的文件会跳过，所以可以重复执行做增量同步。
  */
@@ -17,13 +19,13 @@ const opt = (name: string): string | undefined => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 
-const from = opt("from");
+const fromArg = opt("from");
 const to = opt("to");
 const extFilter = (opt("ext") ?? "").toLowerCase();
 const concurrency = Math.max(1, Math.min(Number(opt("concurrency") ?? 3), 6));
 const dataDir = opt("data") ?? path.resolve(import.meta.dirname, "../data");
 
-if (!from || !to) {
+if (!fromArg || !to) {
   console.error("用法: node scripts/sync-nas.ts --from <远程目录> --to <本地目录> [--ext zip]");
   process.exit(1);
 }
@@ -33,6 +35,13 @@ if (!config) {
   console.error("读不到 data/nas.json: " + error);
   process.exit(1);
 }
+
+// --from 写相对资料根目录的路径；也兼容写完整的远程绝对路径
+const from = fromArg.startsWith("/")
+  ? fromArg
+  : config.root
+    ? config.root + "/" + fromArg.replace(/^\/+/, "")
+    : fromArg;
 
 const client = new WebDavClient(config);
 const dest = path.resolve(to);

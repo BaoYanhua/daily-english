@@ -343,11 +343,11 @@ test("WebDAV：配置完整时能读取，去掉末尾斜杠", () => {
   try {
     fs.writeFileSync(
       path.join(dir, "nas.json"),
-      JSON.stringify({ url: "http://NAS_IP:5005/", username: "u", password: "p" })
+      JSON.stringify({ url: "http://192.0.2.10:5005/", username: "u", password: "p" })
     );
     const r = loadNasConfig(dir);
     assert.ok(r.config);
-    assert.equal(r.config!.url, "http://NAS_IP:5005");
+    assert.equal(r.config!.url, "http://192.0.2.10:5005");
     assert.equal(r.config!.username, "u");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

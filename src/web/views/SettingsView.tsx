@@ -233,7 +233,7 @@ export default function SettingsView() {
             <p className="saved-hint" style={{ marginTop: -4 }}>
               还没有配置。在 <code>data/nas.json</code> 里填好极空间的 WebDAV 地址和账号密码，然后重启服务。
             </p>
-            <pre className="code-block">{'{\n  "url": "http://NAS_IP:5005",\n  "username": "你的账号",\n  "password": "你的密码"\n}'}</pre>
+            <pre className="code-block">{'{\n  "url": "http://<你的NAS地址>:5005",\n  "username": "你的账号",\n  "password": "你的密码"\n}'}</pre>
           </>
         )}
 

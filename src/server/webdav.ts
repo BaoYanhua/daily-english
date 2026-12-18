@@ -19,6 +19,11 @@ export interface NasConfig {
   url: string;
   username: string;
   password: string;
+  /**
+   * 账号下的资料根目录（WebDAV 远程路径，如 "/<账号>/英语资料"）。
+   * 属于「跟账号绑定」的私有信息 → 只写在 data/nas.json（不入库），脚本都从这里读。
+   */
+  root?: string;
 }
 
 export interface DavEntry {
@@ -50,7 +55,15 @@ export function loadNasConfig(dataDir: string): { config: NasConfig | null; erro
     if (!raw.url || !raw.username || !raw.password) {
       return { config: null, error: "nas.json 缺少 url / username / password" };
     }
-    return { config: { url: raw.url.replace(/\/+$/, ""), username: raw.username, password: raw.password } };
+    const root = typeof raw.root === "string" && raw.root.trim() ? raw.root.trim().replace(/\/+$/, "") : undefined;
+    return {
+      config: {
+        url: raw.url.replace(/\/+$/, ""),
+        username: raw.username,
+        password: raw.password,
+        ...(root ? { root } : {}),
+      },
+    };
   } catch (e) {
     return { config: null, error: "nas.json 解析失败：" + (e as Error).message };
   }

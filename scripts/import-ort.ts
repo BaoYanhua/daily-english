@@ -2,7 +2,8 @@
  * 导入极空间上的牛津树课程。
  *
  * 用法：
- *   node scripts/import-ort.ts [--path "/YOUR_NAS_ACCOUNT/英语资料/牛津树/我的资源"] [--dry]
+ *   node scripts/import-ort.ts [--path "<资料根目录>/牛津树/我的资源"] [--dry]
+ *   （不传 --path 就用 data/nas.json 里的 root）
  *
  * 视频不下载，只建索引；播放时后端从极空间流式代理。
  */
@@ -19,12 +20,17 @@ const opt = (name: string): string | undefined => {
 };
 
 const dataDir = opt("data") ?? path.resolve(import.meta.dirname, "../data");
-const remoteRoot = opt("path") ?? "/YOUR_NAS_ACCOUNT/英语资料/牛津树/我的资源";
 const dry = args.includes("--dry");
 
 const { config, error } = loadNasConfig(dataDir);
 if (!config) {
   console.error("读不到 data/nas.json: " + error);
+  process.exit(1);
+}
+
+const remoteRoot = opt("path") ?? (config.root ? config.root + "/牛津树/我的资源" : undefined);
+if (!remoteRoot) {
+  console.error("没有 --path，data/nas.json 里也没写 root（资料根目录）");
   process.exit(1);
 }
 

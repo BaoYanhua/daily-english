@@ -15,12 +15,19 @@
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { openDb } from "../src/server/db.ts";
+import { loadNasConfig } from "../src/server/webdav.ts";
 
 const apply = process.argv.includes("--apply");
 const dataDir = path.resolve(import.meta.dirname, "../data");
 const db = openDb(dataDir);
 
-const NAS_PREFIX = "/YOUR_NAS_ACCOUNT/英语资料/";
+// 资料根目录跟 NAS 账号绑定 → 从 data/nas.json 的 root 读（不入库）
+const { config: nas } = loadNasConfig(dataDir);
+if (!nas?.root) {
+  console.error("data/nas.json 里缺 root（资料根目录）");
+  process.exit(1);
+}
+const NAS_PREFIX = nas.root + "/";
 const sha = (s: string) => createHash("sha1").update(s).digest("hex").slice(0, 12);
 const baseOf = (rel: string) => (rel.split("/").pop() ?? "").replace(/\.[a-z0-9]{2,4}$/i, "");
 const baseKey = (rel: string) => baseOf(rel).trim().toLowerCase();

@@ -12,12 +12,19 @@
  */
 import path from "node:path";
 import { openDb } from "../src/server/db.ts";
+import { loadNasConfig } from "../src/server/webdav.ts";
 
 const apply = process.argv.includes("--apply");
 const dataDir = path.resolve(import.meta.dirname, "../data");
 const db = openDb(dataDir);
 
-const PREFIX = "/YOUR_NAS_ACCOUNT/英语资料/";
+// 资料根目录跟 NAS 账号绑定 → 从 data/nas.json 的 root 读（不入库）
+const { config: nas } = loadNasConfig(dataDir);
+if (!nas?.root) {
+  console.error("data/nas.json 里缺 root（资料根目录），没法拼 asset 路径");
+  process.exit(1);
+}
+const PREFIX = nas.root + "/";
 const resPaths = new Set(
   (db.prepare("SELECT rel_path FROM resources").all() as Array<{ rel_path: string }>).map((r) => r.rel_path)
 );
