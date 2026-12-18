@@ -1,0 +1,372 @@
+{
+ "generated": "2026-12-18T02:33:13.897Z",
+ "root": "/YOUR_NAS_ACCOUNT/英语资料/",
+ "total": {
+  "files": 58634,
+  "sizeGB": 2476.5
+ },
+ "top": [
+  {
+   "name": "英文动画",
+   "n": 52884,
+   "sizeGB": 2237.1,
+   "video": 22075,
+   "audio": 14425,
+   "pdf": 8762,
+   "subtitle": 5837,
+   "other": 1785
+  },
+  {
+   "name": "RAZ 全套资源(含练习答案）",
+   "n": 1050,
+   "sizeGB": 70.1,
+   "video": 813,
+   "audio": 93,
+   "pdf": 24,
+   "subtitle": 0,
+   "other": 120
+  },
+  {
+   "name": "牛津树口袋课堂",
+   "n": 1369,
+   "sizeGB": 56.2,
+   "video": 1007,
+   "audio": 15,
+   "pdf": 137,
+   "subtitle": 0,
+   "other": 210
+  },
+  {
+   "name": "Wonders",
+   "n": 1689,
+   "sizeGB": 49,
+   "video": 31,
+   "audio": 279,
+   "pdf": 1156,
+   "subtitle": 6,
+   "other": 217
+  },
+  {
+   "name": "A类— Peekaboo百诺博士科普",
+   "n": 449,
+   "sizeGB": 46.8,
+   "video": 449,
+   "audio": 0,
+   "pdf": 0,
+   "subtitle": 0,
+   "other": 0
+  },
+  {
+   "name": "Oxford Phonics World",
+   "n": 852,
+   "sizeGB": 13.6,
+   "video": 172,
+   "audio": 653,
+   "pdf": 10,
+   "subtitle": 0,
+   "other": 17
+  },
+  {
+   "name": "A英语01 英语分级阅读绘本",
+   "n": 341,
+   "sizeGB": 3.6,
+   "video": 0,
+   "audio": 194,
+   "pdf": 88,
+   "subtitle": 1,
+   "other": 58
+  }
+ ],
+ "animation": [
+  {
+   "level": "02幼小衔接（3部）",
+   "show": "littlefox（新）",
+   "n": 26619,
+   "sizeGB": 376.7
+  },
+  {
+   "level": "03 进阶理解（3部）",
+   "show": "小猪佩奇",
+   "n": 5800,
+   "sizeGB": 300.8
+  },
+  {
+   "level": "04 专业拓展（9部）",
+   "show": "神奇校车（1994年起）",
+   "n": 1264,
+   "sizeGB": 233.2
+  },
+  {
+   "level": "01 零基础（3部）",
+   "show": "Wow English",
+   "n": 3971,
+   "sizeGB": 214.4
+  },
+  {
+   "level": "04 专业拓展（9部）",
+   "show": "米奇妙妙屋",
+   "n": 938,
+   "sizeGB": 200.5
+  },
+  {
+   "level": "04 专业拓展（9部）",
+   "show": "布鲁伊",
+   "n": 2366,
+   "sizeGB": 154.4
+  },
+  {
+   "level": "04 专业拓展（9部）",
+   "show": "卡由",
+   "n": 2103,
+   "sizeGB": 122.5
+  },
+  {
+   "level": "02幼小衔接（3部）",
+   "show": "小鼠波波（1999年-2001年）",
+   "n": 1068,
+   "sizeGB": 112.5
+  },
+  {
+   "level": "04 专业拓展（9部）",
+   "show": "爱探险的朵拉（2000年起）",
+   "n": 709,
+   "sizeGB": 102.4
+  },
+  {
+   "level": "单列",
+   "show": "12-cocomelon",
+   "n": 300,
+   "sizeGB": 80.5
+  },
+  {
+   "level": "04 专业拓展（9部）",
+   "show": "波西和皮普",
+   "n": 2621,
+   "sizeGB": 70.9
+  },
+  {
+   "level": "04 专业拓展（9部）",
+   "show": "螺丝钉the fixies",
+   "n": 693,
+   "sizeGB": 59.1
+  },
+  {
+   "level": "04 专业拓展（9部）",
+   "show": "hey duggee",
+   "n": 1807,
+   "sizeGB": 58.7
+  },
+  {
+   "level": "03 进阶理解（3部）",
+   "show": "蓝色小考拉（2008年）",
+   "n": 393,
+   "sizeGB": 54.4
+  },
+  {
+   "level": "01 零基础（3部）",
+   "show": "Yakka Dee",
+   "n": 869,
+   "sizeGB": 46.9
+  },
+  {
+   "level": "04 专业拓展（9部）",
+   "show": "西游记 Journey-to-the-West",
+   "n": 545,
+   "sizeGB": 19
+  },
+  {
+   "level": "01 零基础（3部）",
+   "show": "BigMuzzy",
+   "n": 414,
+   "sizeGB": 17.9
+  },
+  {
+   "level": "03 进阶理解（3部）",
+   "show": "动物王国大冒险",
+   "n": 196,
+   "sizeGB": 7.4
+  },
+  {
+   "level": "单列",
+   "show": "15-古力小超人",
+   "n": 24,
+   "sizeGB": 1.9
+  },
+  {
+   "level": "单列",
+   "show": "14-词汇妙趣国动画片+音频",
+   "n": 58,
+   "sizeGB": 1.5
+  },
+  {
+   "level": "02幼小衔接（3部）",
+   "show": "迪迪狗的一天 Didi Day",
+   "n": 126,
+   "sizeGB": 1.5
+  }
+ ],
+ "littlefox": [
+  {
+   "level": "Level 1（12部）",
+   "n": 2664,
+   "sizeGB": 21
+  },
+  {
+   "level": "Level 2  (12部）",
+   "n": 3876,
+   "sizeGB": 40.8
+  },
+  {
+   "level": "Level 3（15部）",
+   "n": 3515,
+   "sizeGB": 32.9
+  },
+  {
+   "level": "Level 4（10部）",
+   "n": 3874,
+   "sizeGB": 56.3
+  },
+  {
+   "level": "Level 5（16部）",
+   "n": 3099,
+   "sizeGB": 55.7
+  },
+  {
+   "level": "Level 6（14部）",
+   "n": 3090,
+   "sizeGB": 55.2
+  },
+  {
+   "level": "Level 7（11部）",
+   "n": 2717,
+   "sizeGB": 83.2
+  },
+  {
+   "level": "Level 8（13部）",
+   "n": 1969,
+   "sizeGB": 14.8
+  },
+  {
+   "level": "Level 9（8部）",
+   "n": 959,
+   "sizeGB": 8.1
+  },
+  {
+   "level": "Little Fox动画儿歌(16个专题)（2025.4更新）",
+   "n": 820,
+   "sizeGB": 7.5
+  },
+  {
+   "level": "little fox科学与自然（15集）（level3-level5）",
+   "n": 15,
+   "sizeGB": 0.5
+  },
+  {
+   "level": "little fox民间童话故事1(19集）(level3-level5)(动画)",
+   "n": 15,
+   "sizeGB": 0.4
+  },
+  {
+   "level": "little fox寓言故事(16集) (level4-level7）(动画）",
+   "n": 6,
+   "sizeGB": 0.2
+  }
+ ],
+ "notes": [],
+ "emptyDirs": [
+  "A英语01 英语分级阅读绘本/1-Science A-Z",
+  "A英语01 英语分级阅读绘本/A英语100 最新资源百度链接，有失效链接加ex9661进网盘群下载/有链接失效的可以加微信 ew9661 进网盘群",
+  "英文动画/01 零基础（3部）/Yakka Dee/注意1、部分电视支持不好会卡",
+  "英文动画/01 零基础（3部）/Yakka Dee/注意2、如果卡请改清晰度720",
+  "Wonders/GK 幼儿园 Reading Wonders/3. 幼儿园 GK. Leveled Readers （分级阅读.泛读教材）/幼儿园 GK. Leveled Readers （分级阅读.泛读教材）（PDF点读版.有声）—— 推荐/Gk.Leveled Readers.Approaching level",
+  "英文动画/04 专业拓展（9部）/波西和皮普/00 第1-2季 104集 无字幕+外挂字幕+音频/#百度网盘在线播放，外挂字幕加载指南/#百度网盘tv版无需复杂操作，打开字幕功能即可检索到字幕文件",
+  "英文动画/04 专业拓展（9部）/波西和皮普/00 第1-2季 104集 无字幕+外挂字幕+音频/#百度网盘在线播放，外挂字幕加载指南/#电视投屏请在电视上安装百度网盘TV版播放，即可使用外挂字幕",
+  "英文动画/01 零基础（3部）/Wow English/01. 视频（1-9季）/1-9季外挂英文字幕/说明：外挂字幕要在播放器的字幕选项里添加字幕，不然就是无字幕",
+  "英文动画/01 零基础（3部）/Yakka Dee/Yakka Dee 1-7季/5【视频】1-7季 （中英双字幕）/推荐英文字幕，中文影响学习",
+  "英文动画/01 零基础（3部）/Yakka Dee/Yakka Dee 1-7季/5【视频】1-7季 （中英双字幕）/注意1、部分电视支持不好会卡",
+  "英文动画/01 零基础（3部）/Yakka Dee/Yakka Dee 1-7季/5【视频】1-7季 （中英双字幕）/注意2、如果卡请改清晰度720",
+  "英文动画/04 专业拓展（9部）/神奇校车（1994年起）/13.资料：神奇校车PDF绘本大全/神奇校车绘本/图片/Wet All Over",
+  "英文动画/02幼小衔接（3部）/幼小衔接3部/littlefox（新）/Level 2  (12部）/12.letter team AR1.2 (25集全 2025.06.21新增）/#此部系列自带字幕",
+  "英文动画/02幼小衔接（3部）/幼小衔接3部/littlefox（新）/Level 7（11部）/11. Little Men AR 4.5（24篇完结）AR4.5(2025.06.09更新)/小测验",
+  "英文动画/04 专业拓展（9部）/神奇校车（1994年起）/13.资料：神奇校车PDF绘本大全/神奇校车绘本/图片/Wet All Over/Wet All Over",
+  "英文动画/02幼小衔接（3部）/幼小衔接3部/littlefox（新）/Level 2  (12部）/10 Coras Compass AR 2.0（52篇全）（2025.6.21更新）/cora compass内嵌字幕版 （52集）/#关注巴黎宁静的贝尔，防止被骗",
+  "英文动画/02幼小衔接（3部）/幼小衔接3部/littlefox（新）/Level 2  (12部）/10 Coras Compass AR 2.0（52篇全）（2025.6.21更新）/故事书PDF/#关注巴黎宁静的贝尔，更新有保障",
+  "英文动画/02幼小衔接（3部）/幼小衔接3部/littlefox（新）/Level 4（10部）/10. The Story of Hong Gildong AR2.7 (新增24篇全 2025.06.27更新)/外挂字幕版视频/#一手资料 请关注闲鱼-巴黎宁静的贝尔",
+  "英文动画/02幼小衔接（3部）/幼小衔接3部/littlefox（新）/Level 7（11部）/01.Red Magic AR4.0（200集）（2025.07.09更新）/3. Red Magic, The Battle for Magica MP3音频（200集全）/151-200_The Dawn of magic/#闲鱼-巴黎宁静的贝尔"
+ ],
+ "tiers": [
+  {
+   "tier": "04 专业拓展（9部）",
+   "n": 13046,
+   "sizeGB": 1020.7,
+   "shows": [
+    "米奇妙妙屋",
+    "西游记 Journey-to-the-West",
+    "hey duggee",
+    "爱探险的朵拉（2000年起）",
+    "波西和皮普",
+    "布鲁伊",
+    "卡由",
+    "螺丝钉the fixies",
+    "神奇校车（1994年起）"
+   ]
+  },
+  {
+   "tier": "02幼小衔接（3部）",
+   "n": 27813,
+   "sizeGB": 490.7,
+   "shows": [
+    "迪迪狗的一天 Didi Day",
+    "小鼠波波（1999年-2001年）",
+    "littlefox（新）"
+   ]
+  },
+  {
+   "tier": "03 进阶理解（3部）",
+   "n": 6389,
+   "sizeGB": 362.6,
+   "shows": [
+    "动物王国大冒险",
+    "蓝色小考拉（2008年）",
+    "小猪佩奇"
+   ]
+  },
+  {
+   "tier": "01 零基础（3部）",
+   "n": 5254,
+   "sizeGB": 279.2,
+   "shows": [
+    "BigMuzzy",
+    "Wow English",
+    "Yakka Dee"
+   ]
+  },
+  {
+   "tier": "单列",
+   "n": 382,
+   "sizeGB": 83.9,
+   "shows": [
+    "14-词汇妙趣国动画片+音频",
+    "15-古力小超人",
+    "12-cocomelon"
+   ]
+  }
+ ],
+ "languageSplit": {
+  "withChinese": {
+   "n": 3478,
+   "sizeGB": 372
+  },
+  "englishOrNoSub": {
+   "n": 49406,
+   "sizeGB": 1865
+  }
+ },
+ "oldDb": {
+  "total": 4504,
+  "stillAtOldPath": 1270,
+  "movedOrMissing": 3234,
+  "note": "wonders/ort/动物王国/蓝色小考拉/加州科学 的路径全变了；opw/cocomelon/词汇妙趣国/古力小超人/RAZ 2000册 还在原路径"
+ },
+ "emptyDirsCount": 19
+}
