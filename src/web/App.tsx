@@ -11,13 +11,15 @@ import SettingsView from "./views/SettingsView.tsx";
 import PlacementView from "./views/PlacementView.tsx";
 import MaterialsView from "./views/MaterialsView.tsx";
 import MediaView from "./views/MediaView.tsx";
+import AnimationView from "./views/AnimationView.tsx";
+import RoadmapView from "./views/RoadmapView.tsx";
 import ErrorBoundary from "./components/ErrorBoundary.tsx";
 import SightView from "./views/SightView.tsx";
 import GrowthView from "./views/GrowthView.tsx";
 import ItemView from "./views/ItemView.tsx";
 
 type Tab =
-  | "today" | "shelf" | "cartoon" | "audio" | "phonics" | "sight"
+  | "today" | "roadmap" | "shelf" | "cartoon" | "audio" | "phonics" | "sight"
   | "vault" | "materials"
   | "catalog" | "map" | "logs" | "settings";
 type View = { t: "tab"; tab: Tab; sub?: string } | { t: "item"; itemId: string };
@@ -27,6 +29,7 @@ const MENU_GROUPS: Array<{ label: string; items: Array<{ id: Tab; icon: string; 
     label: "每天",
     items: [
       { id: "today", icon: "📅", label: "今日任务" },
+      { id: "roadmap", icon: "🎯", label: "学习路线" },
       { id: "shelf", icon: "📚", label: "我的书架" },
       { id: "cartoon", icon: "📺", label: "动画" },
       { id: "audio", icon: "🎧", label: "音频" },
@@ -147,8 +150,8 @@ export default function App() {
   );
 
   const goTab = useCallback(
-    (tab: Tab) => {
-      setView({ t: "tab", tab });
+    (tab: Tab, sub?: string) => {
+      setView({ t: "tab", tab, sub });
       if (tab === "today") void loadToday();
       if (tab === "shelf") void loadShelf();
     },
@@ -229,14 +232,22 @@ export default function App() {
           />
         )}
 
-        {view.t === "tab" && view.tab === "cartoon" && <MediaView kind="video" />}
+        {view.t === "tab" && view.tab === "roadmap" && (
+          <RoadmapView onNavigate={(tab, sub) => goTab(tab as Tab, sub)} />
+        )}
+
+        {view.t === "tab" && view.tab === "cartoon" && <AnimationView initialSeries={view.sub} />}
 
         {view.t === "tab" && view.tab === "sight" && <SightView />}
 
-        {view.t === "tab" && view.tab === "audio" && <MediaView kind="audio" />}
+        {view.t === "tab" && view.tab === "audio" && <MediaView kind="audio" initialCollection={view.sub} />}
 
         {view.t === "tab" && view.tab === "shelf" && (
-          <ShelfView onBack={backToToday} onOpenItem={(itemId) => setView({ t: "item", itemId })} />
+          <ShelfView
+            onBack={backToToday}
+            onOpenItem={(itemId) => setView({ t: "item", itemId })}
+            initialLevel={view.sub}
+          />
         )}
 
         {view.t === "tab" && view.tab === "vault" && (

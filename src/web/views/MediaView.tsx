@@ -57,7 +57,7 @@ function groupItems(items: MediaItem[]): MediaGroup[] {
   return [...map.values()].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
 }
 
-export default function MediaView({ kind }: { kind: "video" | "audio" }) {
+export default function MediaView({ kind, initialCollection }: { kind: "video" | "audio"; initialCollection?: string }) {
   const [collections, setCollections] = useState<MediaCollection[] | null>(null);
   const [collection, setCollection] = useState<string | null>(null);
   const [group, setGroup] = useState<string | null>(null);
@@ -74,10 +74,12 @@ export default function MediaView({ kind }: { kind: "video" | "audio" }) {
       .mediaCollections(kind)
       .then((r) => {
         setCollections(r.collections);
-        if (r.collections[0]) setCollection(r.collections[0].id);
+        const want = initialCollection && r.collections.some((c) => c.id === initialCollection) ? initialCollection : null;
+        if (want) setCollection(want);
+        else if (r.collections[0]) setCollection(r.collections[0].id);
       })
       .catch((e: Error) => setError(e.message));
-  }, [kind]);
+  }, [kind, initialCollection]);
 
   useEffect(() => {
     if (!collection) return;

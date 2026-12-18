@@ -542,3 +542,12 @@ node scripts/extract-sentences.ts     # 抽句子 + 书页布局（pdf.js，1867
 - 根因：`data/nas.json` 里是 `NAS_IP`，DHCP 把 NAS 换到了 `NAS_IP`
 - 改了 `nas.json` 的 url，重启后 `/resources/<id>/file` 恢复 206（video/mp4、audio/mpeg）
 - 以后 NAS 再换 IP：扫一下局域网 5005 端口能找到（这次就是 `NAS_IP`）
+
+### 2026-12-18：NAS 重扫 + 动画菜单重做 + 学习路线
+
+- **全量重扫**：58,634 文件 / 2.47 TB 入库；`resources` 新增 6 个分类字段（purpose / series / series_name / tier / variant / difficulty，迁移 013）
+- 新分类器 `src/server/resourceClass.ts`（取代 `collections.ts`）：用途 9 类 / 系列 29 个 / 动画 4 档 / 版本（英文字幕·中英双语·无字幕·中文·音频·文档）
+- **动画菜单**改为「档 → 部 → 集」：`AnimationView` + `/api/animation/{tiers,series,episodes}`；默认「英语原声·英文字幕」，中文版收进「更多版本」；littlefox 可按 L1–L9 筛
+- **学习路线**新页面：`RoadmapView` + `/api/roadmap` + `src/shared/roadmap.ts`（52 条 RAZ 等效区间映射，littlefox 按官方 AR/Lexile 对照）；菜单「每天 › 🎯 学习路线」
+- 跳转：动画 `#/cartoon/littlefox:L1`、书架 `#/shelf/ORT 1+至2`、音频 `#/audio/raz_audio`
+- 测试 204 项（新增 `test/roadmap.test.ts` 11 项）；详见 [docs/改动-2026-12-18-重扫与动画路线.md](docs/改动-2026-12-18-重扫与动画路线.md)

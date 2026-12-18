@@ -73,9 +73,11 @@ function pct(a: number, b: number): number {
 export default function ShelfView({
   onBack,
   onOpenItem,
+  initialLevel,
 }: {
   onBack: () => void;
   onOpenItem?: (itemId: string) => void;
+  initialLevel?: string;
 }) {
   const [summary, setSummary] = useState<ShelfSummary | null>(null);
   const [seriesIdx, setSeriesIdx] = useState(0);
@@ -93,6 +95,14 @@ export default function ShelfView({
       .shelfSummary()
       .then((s) => {
         setSummary(s);
+        if (initialLevel) {
+          const si = s.series.findIndex((x) => x.levels.some((l) => l.level === initialLevel));
+          if (si >= 0) {
+            setSeriesIdx(si);
+            setLevel(initialLevel);
+            return;
+          }
+        }
         // 默认选第一个有未读书的级别
         const first = s.series[0];
         if (first) {

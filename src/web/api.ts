@@ -1,3 +1,5 @@
+import type { RoadmapPayload } from "../shared/roadmap.ts";
+
 export interface ItemRow {
   id: string;
   title: string;
@@ -332,6 +334,60 @@ export interface MediaItem {
   position: number | null;
 }
 
+/* ---------------- 动画菜单（2026-12-18 新版：档 → 部 → 集） ---------------- */
+
+export interface AnimTierInfo {
+  id: string;
+  name: string;
+  desc: string;
+  seriesCount: number;
+  episodeCount: number;
+  sizeGB: number;
+}
+
+export interface AnimVariant {
+  id: string;
+  label: string;
+  count: number;
+  hidden: boolean;
+}
+
+export interface AnimSeriesInfo {
+  series: string;
+  name: string;
+  tier: string;
+  episodeCount: number;
+  audioCount: number;
+  docCount: number;
+  sizeGB: number;
+  variants: AnimVariant[];
+  defaultVariant: string | null;
+}
+
+export interface AnimEpisode {
+  resourceId: string;
+  name: string;
+  relPath: string;
+  group: string;
+  variant: string;
+  level: string | null;
+  size: number;
+  finished: number;
+  playCount: number;
+  position: number | null;
+}
+
+export interface AnimSeriesDetail {
+  series: string;
+  name: string;
+  tier: string;
+  tierName: string;
+  variants: AnimVariant[];
+  variant: string;
+  episodes: AnimEpisode[];
+  total: number;
+}
+
 /* ---------------- 跨体系推荐 ---------------- */
 
 export interface RecommendBook {
@@ -623,6 +679,20 @@ export const api = {
   },
   markMedia: (resourceId: string, finished: boolean) =>
     postJson<{ ok: boolean }>("/api/media/" + encodeURIComponent(resourceId) + "/progress", { finished }),
+
+  /* 动画：档 → 部 → 集 */
+  animTiers: () => req<{ tiers: AnimTierInfo[] }>("/api/animation/tiers"),
+  animSeries: (tier: string) =>
+    req<{ tier: string; series: AnimSeriesInfo[] }>("/api/animation/series?tier=" + encodeURIComponent(tier)),
+  animEpisodes: (series: string, variant?: string | null) => {
+    const qs = new URLSearchParams({ series });
+    if (variant) qs.set("variant", variant);
+    return req<AnimSeriesDetail>("/api/animation/episodes?" + qs.toString());
+  },
+
+  /* 学习路线 */
+  roadmap: (level?: string | null) =>
+    req<RoadmapPayload>("/api/roadmap" + (level ? "?level=" + encodeURIComponent(level) : "")),
 
   /* 极空间 */
   nasStatus: () =>

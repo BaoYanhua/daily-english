@@ -3,7 +3,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { classify } from "../shared/classify.ts";
-import { detectCollection } from "./collections.ts";
+import { classifyResource } from "./resourceClass.ts";
 import { joinInsideRoot } from "../shared/paths.ts";
 import { WebDavClient } from "./webdav.ts";
 import type { NasConfig } from "./webdav.ts";
@@ -24,7 +24,7 @@ const SKIP_DIRS = new Set([
 
 const SKIP_FILES = new Set(["thumbs.db", "desktop.ini", "filelist.txt", ".ds_store"]);
 
-const MAX_FILES = 50000;
+const MAX_FILES = 90000;
 const MAX_DEPTH = 14;
 
 export interface RootRow {
@@ -250,8 +250,9 @@ export async function scanRoot(
     const ins = db.prepare(
       `INSERT INTO resources
          (id, root_id, rel_path, name, ext, kind, cat, level, size_bytes, mtime,
-          collection, collection_name, collection_category, collection_level)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          collection, collection_name, collection_category, collection_level,
+          purpose, series, series_name, tier, variant, difficulty)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
     for (const f of files) {
       const base = f.rel.split("/").pop() ?? f.rel;
@@ -259,7 +260,7 @@ export async function scanRoot(
       const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
       const name = dot > 0 ? base.slice(0, dot) : base;
       const { kind, cat, level } = classify(f.rel);
-      const col = detectCollection(f.rel, root);
+      const cls = classifyResource(f.rel, ext);
       ins.run(
         stableResourceId(rootId, f.rel),
         rootId,
@@ -271,10 +272,17 @@ export async function scanRoot(
         level || null,
         f.size,
         f.mtime,
-        col.id,
-        col.name,
-        col.category,
-        col.level || null
+        // 旧 collection* 字段保留，等于新的「系列 / 用途 / 难度」（音频菜单还靠它）
+        cls.series,
+        cls.seriesName,
+        cls.purpose,
+        cls.difficulty,
+        cls.purpose,
+        cls.series,
+        cls.seriesName,
+        cls.tier,
+        cls.variant,
+        cls.difficulty
       );
     }
     db.prepare(

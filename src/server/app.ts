@@ -17,6 +17,8 @@ import { buildMaterials } from "./materials.ts";
 import { buildLibrary, buildCollections } from "./library.ts";
 import { buildShelfSummary, buildShelfBooksByLevel, nextBookAfter, buildDueBooks } from "./shelfBrowser.ts";
 import { buildMediaCollections, buildMediaItems, markResourceProgress } from "./mediaLibrary.ts";
+import { listAnimTiers, listAnimSeries, getAnimSeries } from "./animation.ts";
+import { buildRoadmap } from "./roadmap.ts";
 import { buildRecommendations } from "./recommend.ts";
 import { backupDatabase, listBackups } from "./backup.ts";
 import { getCover } from "./covers.ts";
@@ -515,6 +517,32 @@ export function createApp(opts: AppOptions): http.Server {
       }
 
       /* ---------------- 动画 / 音频 ---------------- */
+
+      /* 新版动画菜单：档 → 部 → 集（2026-12-18 NAS 重分类后） */
+      if (p === "/api/roadmap" && method === "GET") {
+        const child = ensureChild(db);
+        const level = url.searchParams.get("level") ?? child.level ?? "";
+        const payload = buildRoadmap(db, child.id, level);
+        if (!payload) return sendJson(res, 400, { error: "不认识的 RAZ 级别: " + level });
+        return sendJson(res, 200, payload);
+      }
+
+      if (p === "/api/animation/tiers" && method === "GET") {
+        return sendJson(res, 200, { tiers: listAnimTiers(db) });
+      }
+
+      if (p === "/api/animation/series" && method === "GET") {
+        const tier = url.searchParams.get("tier") ?? "01";
+        return sendJson(res, 200, { tier, series: listAnimSeries(db, tier) });
+      }
+
+      if (p === "/api/animation/episodes" && method === "GET") {
+        const child = ensureChild(db);
+        const series = url.searchParams.get("series") ?? "";
+        const detail = getAnimSeries(db, child.id, series, url.searchParams.get("variant"));
+        if (!detail) return sendJson(res, 404, { error: "没有这部动画" });
+        return sendJson(res, 200, detail);
+      }
 
       if (p === "/api/media/collections" && method === "GET") {
         const child = ensureChild(db);
