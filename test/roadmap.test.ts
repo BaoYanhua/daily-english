@@ -215,6 +215,7 @@ test("动画：部 → 集，默认英语原声+英文字幕，中文版隐藏",
     assert.equal(series.length, 1);
     assert.equal(series[0].series, "peppa");
     assert.equal(series[0].defaultVariant, "en-sub");
+    assert.ok(series[0].coverId, "封面图取第一集缩略图：coverId 不能为空");
     const zh = series[0].variants.find((v) => v.id === "zh")!;
     assert.equal(zh.hidden, true, "中文版默认收起");
 

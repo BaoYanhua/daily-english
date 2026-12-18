@@ -47,6 +47,8 @@ export interface AnimSeriesInfo {
   defaultVariant: string | null;
   /** 已经看过几集（默认口径：该系列里 finished 过的视频数） */
   finished: number;
+  /** 封面图用哪一集（第一集）的缩略图 */
+  coverId: string | null;
 }
 
 export interface AnimEpisode {
@@ -173,6 +175,15 @@ export function listAnimSeries(db: DatabaseSync, tier: string, childId?: string)
       }));
     const def = pickDefaultVariant(vs.filter((v) => !v.hidden).map((v) => v.id).concat(vs.map((v) => v.id)));
     const episodeCount = vs.find((v) => v.id === def)?.count ?? 0;
+    let coverId: string | null = null;
+    if (def) {
+      const cr = db
+        .prepare(
+          "SELECT id FROM resources WHERE series = ? AND kind = 'video' AND variant = ? ORDER BY rel_path LIMIT 1"
+        )
+        .get(r.series, def) as { id: string } | undefined;
+      coverId = cr?.id ?? null;
+    }
     return {
       series: r.series,
       name: r.name,
@@ -184,6 +195,7 @@ export function listAnimSeries(db: DatabaseSync, tier: string, childId?: string)
       variants: vs,
       defaultVariant: def,
       finished: Math.min(episodeCount, finMap.get(r.series) ?? 0),
+      coverId,
     };
   });
 }

@@ -24,17 +24,22 @@ type Tab =
   | "catalog" | "map" | "logs" | "settings";
 type View = { t: "tab"; tab: Tab; sub?: string } | { t: "item"; itemId: string };
 
-const MENU_GROUPS: Array<{ label: string; items: Array<{ id: Tab; icon: string; label: string }> }> = [
+const MENU_GROUPS: Array<{ label: string; items: Array<{ id: Tab; icon: string; label: string; kid?: boolean }> }> = [
   {
     label: "每天",
     items: [
-      { id: "today", icon: "📅", label: "今日任务" },
+      { id: "today", icon: "📅", label: "今日任务", kid: true },
+      { id: "shelf", icon: "📚", label: "我的书架", kid: true },
+      { id: "cartoon", icon: "📺", label: "动画", kid: true },
+      { id: "audio", icon: "🎧", label: "音频", kid: true },
+      { id: "phonics", icon: "🔤", label: "拼读闯关", kid: true },
+      { id: "sight", icon: "✨", label: "高频词", kid: true },
+    ],
+  },
+  {
+    label: "家长看板",
+    items: [
       { id: "roadmap", icon: "🎯", label: "学习路线" },
-      { id: "shelf", icon: "📚", label: "我的书架" },
-      { id: "cartoon", icon: "📺", label: "动画" },
-      { id: "audio", icon: "🎧", label: "音频" },
-      { id: "phonics", icon: "🔤", label: "拼读闯关" },
-      { id: "sight", icon: "✨", label: "高频词" },
     ],
   },
   {
@@ -56,6 +61,7 @@ const MENU_GROUPS: Array<{ label: string; items: Array<{ id: Tab; icon: string; 
 ];
 
 const MENU = MENU_GROUPS.flatMap((g) => g.items);
+const KID_MENU = MENU.filter((m) => m.kid);
 
 /** 极简 hash 路由：刷新不会回首页，也能直接分享某个页面 */
 function parseHash(): View {
@@ -75,6 +81,25 @@ function hashOf(v: View): string {
 
 export default function App() {
   const [view, setViewState] = useState<View>(() => parseHash());
+  /** 小朋友模式：菜单只留孩子用得上的 6 个；点底部按钮切给家长看全量 */
+  const [kidMode, setKidMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("kidMode") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const toggleKidMode = useCallback(() => {
+    setKidMode((m) => {
+      const next = !m;
+      try {
+        localStorage.setItem("kidMode", next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
 
   const setView = useCallback((v: View) => {
     setViewState(v);
@@ -167,6 +192,19 @@ export default function App() {
   const kid = today?.child;
   const stats = today?.stats;
 
+  // 小朋友模式下如果停在「家长菜单」的页面（比如手动改过 hash）→ 回今日任务
+  useEffect(() => {
+    if (!kidMode || view.t !== "tab") return;
+    if (!KID_MENU.some((m) => m.id === view.tab)) {
+      setView({ t: "tab", tab: "today" });
+    }
+  }, [kidMode, view, setView]);
+
+  const menuGroups = MENU_GROUPS.map((g) => ({
+    ...g,
+    items: kidMode ? g.items.filter((m) => m.kid) : g.items,
+  })).filter((g) => g.items.length > 0);
+
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -187,16 +225,18 @@ export default function App() {
                 <div className="kid-level">RAZ {kid.level ?? "B"}</div>
               </div>
             </div>
-            <div className="kid-stats">
-              <span title="连续打卡">🔥 {stats?.streak ?? 0} 天</span>
-              <span title="累计星星">⭐ {stats?.starsTotal ?? 0}</span>
-              <span title="书架书本">📚 {books?.books.length ?? 0}</span>
-            </div>
+            {!kidMode && (
+              <div className="kid-stats">
+                <span title="连续打卡">🔥 {stats?.streak ?? 0} 天</span>
+                <span title="累计星星">⭐ {stats?.starsTotal ?? 0}</span>
+                <span title="书架书本">📚 {books?.books.length ?? 0}</span>
+              </div>
+            )}
           </div>
         )}
 
         <nav className="menu">
-          {MENU_GROUPS.map((g) => (
+          {menuGroups.map((g) => (
             <div key={g.label} className="menu-group">
               <div className="menu-group-label">{g.label}</div>
               {g.items.map((m) => (
@@ -212,6 +252,10 @@ export default function App() {
             </div>
           ))}
         </nav>
+
+        <button className="mode-toggle" onClick={toggleKidMode} title="家长可以在这里切换：看全部菜单 / 回到小朋友菜单">
+          {kidMode ? "👩 家长模式（看全部菜单）" : "🧒 小朋友模式（只留孩子的菜单）"}
+        </button>
       </aside>
 
       <main className="content">
@@ -221,11 +265,12 @@ export default function App() {
             today={today}
             loading={loading}
             error={error}
+            kidMode={kidMode}
             onOpenItem={(itemId) => setView({ t: "item", itemId })}
             onBrowse={() => goTab("shelf")}
             onGrowth={() => goTab("logs")}
             onOpenBooks={() => goTab("shelf")}
-            onOpenMap={() => goTab("map")}
+            onSight={() => goTab("sight")}
             onToggle={(taskId, done) => void toggle(taskId, done)}
             onRetry={() => void loadToday()}
             onNavigate={goTab}

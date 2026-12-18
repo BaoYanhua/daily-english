@@ -551,3 +551,12 @@ node scripts/extract-sentences.ts     # 抽句子 + 书页布局（pdf.js，1867
 - **学习路线**新页面：`RoadmapView` + `/api/roadmap` + `src/shared/roadmap.ts`（52 条 RAZ 等效区间映射，littlefox 按官方 AR/Lexile 对照）；菜单「每天 › 🎯 学习路线」
 - 跳转：动画 `#/cartoon/littlefox:L1`、书架 `#/shelf/ORT 1+至2`、音频 `#/audio/raz_audio`
 - 测试 204 项（新增 `test/roadmap.test.ts` 11 项）；详见 [docs/改动-2026-12-18-重扫与动画路线.md](docs/改动-2026-12-18-重扫与动画路线.md)
+
+### 2026-12-18 晚：按 7 岁孩子视角的改进
+
+- 今日任务顶部加「今天先做这个」+ 大「▶ 开始」；复习区加「▶ 开始复习」+ 序号（去掉「逾期」）
+- 复习书显示「📚 复习 · 第 X / N 本」+「下一本复习」；不是今天的书不再显示今天的打勾
+- 动画集 / 系列 / 牛津树书封面 → ffmpeg 抽帧缩略图（`src/server/thumbs.ts`、`/api/thumb/:id`、`scripts/make-thumbs.ts`，npm 装 `@ffmpeg-installer/win32-x64`）
+- 小朋友模式 / 家长模式切换（默认小朋友：侧栏 6 项）；badge 不再挡「15 分钟」；「去练高频词」改回连 sight
+- 视频类 play_count 不再「打开+1、看完+1」；迁移 015 把 ORT 遍数折半
+- 详见 [docs/改动-2026-12-18-孩子视角改进.md](docs/改动-2026-12-18-孩子视角改进.md)

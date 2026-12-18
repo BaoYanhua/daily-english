@@ -42,6 +42,8 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
   const [steps, setSteps] = useState<StepState[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [nextBook, setNextBook] = useState<{ itemId: string; title: string } | null>(null);
+  const [todayReadItemId, setTodayReadItemId] = useState<string | null>(null);
+  const [reviewBooks, setReviewBooks] = useState<Array<{ itemId: string; title: string; level: string; readCount: number }>>([]);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -76,6 +78,10 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
       .then((t) => {
         const read = t.tasks.find((x) => x.id === "read");
         if (read?.steps) setSteps(read.steps.map((s) => ({ id: s.id, name: s.name, icon: s.icon, done: s.done })));
+        setTodayReadItemId(read?.target?.itemId ?? null);
+        setReviewBooks(
+          (t.review ?? []).map((b) => ({ itemId: b.itemId, title: b.title, level: b.level, readCount: b.readCount }))
+        );
       })
       .catch(() => {});
   }, [itemId]);
@@ -155,7 +161,7 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
     try {
       // 听一遍只打「听一遍」的勾，不算一遍「读完」（遍数只由「我读完了」+1）
       await api.saveProgress({ itemId, position: dur, finished: true, step: "listen", countPlay: false });
-      setMsg("「听一遍」完成 ✓");
+      setMsg(isTodayTaskBook ? "「听一遍」完成 ✓" : "听完了 ✓");
       refreshSteps();
     } catch (e) {
       setError((e as Error).message);
@@ -165,7 +171,7 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
   async function markRead() {
     try {
       await api.saveProgress({ itemId, position: 1, finished: true, step: "read", forcePlay: true });
-      setMsg("「看图读一遍」完成 ✓");
+      setMsg(isTodayTaskBook ? "「看图读一遍」完成 ✓" : "这遍读完啦 🎉");
       refreshSteps();
     } catch (e) {
       setError((e as Error).message);
@@ -190,6 +196,12 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
   const level = detail.item.level ?? "";
   const progress = detail.progress;
   const totalPages = pageList.length;
+  /** 打开的是不是今天「读一本书」任务分到的那本 */
+  const isTodayTaskBook = todayReadItemId === itemId;
+  /** 是不是从「该复习了」里点进来的复习书 */
+  const reviewIdx = reviewBooks.findIndex((b) => b.itemId === itemId);
+  const isReviewBook = reviewIdx >= 0;
+  const reviewNext = isReviewBook ? reviewBooks[reviewIdx + 1] ?? null : null;
 
   return (
     <div className="bookview">
@@ -207,7 +219,7 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
       </div>
 
       {/* 今天这本书的步骤进度 */}
-      {steps.length > 0 && (
+      {isTodayTaskBook && steps.length > 0 && (
         <div className="step-strip">
           {steps.map((s, i) => (
             <button
@@ -221,6 +233,14 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
             </button>
           ))}
           {steps.every((s) => s.done) && <span className="step-all">今天的「读一本书」完成 🎉</span>}
+        </div>
+      )}
+
+      {/* 复习书：只显示「复习到第几本」，不显示今天任务的打勾 */}
+      {isReviewBook && (
+        <div className="review-strip">
+          📚 复习 · 第 {reviewIdx + 1} / {reviewBooks.length} 本
+          <span className="saved-hint">读完一本，会自动带你去下一本</span>
         </div>
       )}
 
@@ -369,14 +389,30 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
         </div>
       )}
 
-      {nextBook && (
+      {isReviewBook ? (
+        reviewNext ? (
+          <div className="next-bar">
+            <span>复习完这本，下一本复习：</span>
+            <button className="btn primary" onClick={() => onOpenItem?.(reviewNext.itemId)}>
+              ▶ 下一本复习：{reviewNext.title}
+            </button>
+          </div>
+        ) : (
+          <div className="next-bar">
+            <span>这是最后一本复习书 —— 今天复习完了，真棒 🎉</span>
+            <button className="btn" onClick={onBack}>
+              回到今日任务
+            </button>
+          </div>
+        )
+      ) : nextBook ? (
         <div className="next-bar">
           <span>读完了？继续下一篇：</span>
           <button className="btn primary" onClick={() => onOpenItem?.(nextBook.itemId)}>
             下一篇：{nextBook.title}
           </button>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

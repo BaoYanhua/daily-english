@@ -81,7 +81,8 @@ export function extractCover(buf: Buffer): ExtractedImage | null {
 }
 
 /** 命令行：node src/server/pdfCover.ts <in.pdf> [out.jpg] */
-if (process.argv[2]) {
+// 注意：只有直接跑这个文件才执行（别的脚本 import 它时也会带 argv，比如 --covers，不能误跑）
+if (process.argv[1] && process.argv[1].replace(/\\/g, "/").endsWith("pdfCover.ts") && process.argv[2]) {
   const input = process.argv[2];
   const output = process.argv[3] ?? "cover.jpg";
   const cover = extractCover(fs.readFileSync(input));

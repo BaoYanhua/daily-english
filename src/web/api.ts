@@ -366,6 +366,7 @@ export interface AnimSeriesInfo {
   variants: AnimVariant[];
   defaultVariant: string | null;
   finished: number;
+  coverId: string | null;
 }
 
 export interface AnimEpisode {

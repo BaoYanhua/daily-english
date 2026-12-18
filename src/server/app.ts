@@ -25,6 +25,7 @@ import {
 import { buildMediaCollections, buildMediaItems, markResourceProgress } from "./mediaLibrary.ts";
 import { listAnimTiers, listAnimSeries, getAnimSeries } from "./animation.ts";
 import { buildRoadmap } from "./roadmap.ts";
+import { readThumb, ensureThumb, thumbAtSec } from "./thumbs.ts";
 import { buildRecommendations } from "./recommend.ts";
 import { backupDatabase, listBackups } from "./backup.ts";
 import { getCover } from "./covers.ts";
@@ -1156,6 +1157,32 @@ export function createApp(opts: AppOptions): http.Server {
           res.writeHead(404, { "Content-Type": "text/plain" });
           res.end("no cover");
         }
+        return;
+      }
+
+      /* ---------------- 视频缩略图（动画的集 / 部） ---------------- */
+
+      const mThumb = /^\/api\/thumb\/([^/]+)$/.exec(p);
+      if (mThumb && (method === "GET" || method === "HEAD")) {
+        const id = decodeURIComponent(mThumb[1]);
+        let buf = readThumb(dataDir, id);
+        if (!buf) {
+          const row = db.prepare("SELECT series FROM resources WHERE id = ?").get(id) as
+            | { series: string | null }
+            | undefined;
+          if (!row) return sendJson(res, 404, { error: "no resource" });
+          const host = req.headers.host || "127.0.0.1:8080";
+          const url = "http://" + host + "/resources/" + encodeURIComponent(id) + "/file";
+          await ensureThumb(dataDir, id, url, thumbAtSec(row.series));
+          buf = readThumb(dataDir, id);
+        }
+        if (!buf) return sendJson(res, 404, { error: "no thumb" });
+        res.writeHead(200, {
+          "Content-Type": "image/jpeg",
+          "Content-Length": String(buf.length),
+          "Cache-Control": "public, max-age=86400",
+        });
+        res.end(buf);
         return;
       }
 

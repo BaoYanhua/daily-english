@@ -12,7 +12,7 @@ import type { AnimEpisode, AnimSeriesDetail, AnimSeriesInfo, AnimTierInfo } from
  *   - 支持 deep link：initialSeries = "littlefox:L1"
  */
 
-const EP_PAGE = 120;
+const EP_PAGE = 60;
 
 function mediaUrl(id: string): string {
   return "/resources/" + encodeURIComponent(id) + "/file";
@@ -307,6 +307,15 @@ export default function AnimationView({ initialSeries }: { initialSeries?: strin
                       title={ep.relPath}
                     >
                       <span className="anim-ep-no">{ep.finished ? "✓" : i + 1}</span>
+                      <img
+                        className="anim-ep-thumb"
+                        src={"/api/thumb/" + ep.resourceId}
+                        alt=""
+                        loading="lazy"
+                        onError={(e) => {
+                          e.currentTarget.style.visibility = "hidden";
+                        }}
+                      />
                       <span className="anim-ep-name">{ep.name}</span>
                       <span className="anim-ep-size">{bytes(ep.size)}</span>
                     </button>
@@ -363,6 +372,17 @@ export default function AnimationView({ initialSeries }: { initialSeries?: strin
             <div className="anim-series-grid">
               {filteredSeries.map((s) => (
                 <button key={s.series} className="anim-series-card" onClick={() => openSeries(s)}>
+                  {s.coverId && (
+                    <img
+                      className="anim-series-thumb"
+                      src={"/api/thumb/" + s.coverId}
+                      alt=""
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
+                    />
+                  )}
                   <div className="anim-series-name">{s.name}</div>
                   <div className="anim-series-meta">
                     {s.episodeCount} 集

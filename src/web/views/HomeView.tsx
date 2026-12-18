@@ -6,11 +6,14 @@ interface Props {
   today: TodayPayload | null;
   loading: boolean;
   error: string | null;
+  /** 小朋友模式：收起家长向的数字（本周目标、累计时长等） */
+  kidMode?: boolean;
   onOpenItem: (itemId: string) => void;
   onBrowse: () => void;
   onGrowth: () => void;
   onOpenBooks: () => void;
-  onOpenMap: () => void;
+  /** 去练高频词（原来错连到「资源地图」了） */
+  onSight: () => void;
   onToggle: (taskId: string, done: boolean) => void;
   onRetry: () => void;
   /** 跳到指定菜单（拼读闯关 / 高频词） */
@@ -21,6 +24,14 @@ interface Props {
 const LINK_TASKS: Record<string, { tab: "phonics" | "sight"; go: string }> = {
   phonics: { tab: "phonics", go: "去拼读闯关" },
   sight: { tab: "sight", go: "去学高频词" },
+};
+
+/** 「今天先做这个」下面那句人话：告诉孩子点进去以后干什么 */
+const START_NOTE: Record<string, string> = {
+  read: "点「播放整本音频」→ 自己翻页 → 最后点「我读完了」",
+  phonics: "会读的词点一下，攒满 8 个就过关",
+  sight: "点词听发音，认识的打个勾",
+  video: "点开看一集，看完自动打勾",
 };
 
 function TaskCard({
@@ -144,11 +155,12 @@ export default function HomeView({
   today,
   loading,
   error,
+  kidMode = false,
   onOpenItem,
   onBrowse,
   onGrowth,
   onOpenBooks,
-  onOpenMap,
+  onSight,
   onToggle,
   onRetry,
   onNavigate,
@@ -187,6 +199,11 @@ export default function HomeView({
   const { tasks, stats, child } = today;
   const hasMedia = tasks.some((t) => !!t.target);
   const pct = stats.total ? Math.round((stats.done / stats.total) * 100) : 0;
+  const nextTask = tasks.find((t) => !t.done) ?? null;
+  function startTask(t: TodayTask) {
+    if (t.target) onOpenItem(t.target.itemId);
+    else if (t.link) onNavigate(t.link);
+  }
 
   return (
     <>
@@ -195,12 +212,20 @@ export default function HomeView({
       <div className="topbar">
         <h1>今天做什么 · {child.name}</h1>
         <span className="spacer" />
-        <span className="pill stars">
-          ⭐ <b>{stats.starsToday}</b> / 累计 {stats.starsTotal}
-        </span>
-        <span className="pill">
-          🔥 连续 <b>{stats.streak}</b> 天
-        </span>
+        {kidMode ? (
+          <span className="pill stars">
+            ⭐ <b>{stats.starsToday}</b> 颗星
+          </span>
+        ) : (
+          <>
+            <span className="pill stars">
+              ⭐ <b>{stats.starsToday}</b> / 累计 {stats.starsTotal}
+            </span>
+            <span className="pill">
+              🔥 连续 <b>{stats.streak}</b> 天
+            </span>
+          </>
+        )}
       </div>
 
       {error && (
@@ -208,6 +233,23 @@ export default function HomeView({
           刷新失败，显示的是上次的数据：{error}
           <button className="btn ghost" style={{ marginLeft: 10 }} onClick={onRetry}>
             重试
+          </button>
+        </div>
+      )}
+
+      {/* 今天先做这个：一句话 + 一个大按钮，孩子不用自己挑 */}
+      {!stats.allDone && nextTask && (
+        <div className="today-start">
+          <div className="today-start-main">
+            <div className="today-start-kicker">今天先做这个</div>
+            <div className="today-start-title">
+              {nextTask.icon} {nextTask.name}
+              {nextTask.target ? <span className="today-start-t">：{nextTask.target.title}</span> : null}
+            </div>
+            <div className="today-start-note">{START_NOTE[nextTask.id] ?? ""}</div>
+          </div>
+          <button className="btn primary today-start-btn" onClick={() => startTask(nextTask)}>
+            ▶ 开始
           </button>
         </div>
       )}
@@ -254,7 +296,7 @@ export default function HomeView({
         ))}
       </div>
 
-      {today && (today.goals || today.week) && (
+      {!kidMode && today && (today.goals || today.week) && (
         <div className="goal-strip">
           {today.week && (
             <span className="goal-item">
@@ -291,20 +333,25 @@ export default function HomeView({
       )}
 
       {today?.review && today.review.length > 0 && (
-        <section style={{ marginTop: 16 }}>
-          <h2 className="sec-title">
-            该复习了
-            <span className="saved-hint" style={{ fontWeight: 400 }}>
-              读完第 1 遍隔 1 天、第 2 遍隔 3 天回来过一遍；读满 3 遍或标「已掌握」就不用再复习
-            </span>
-          </h2>
+        <section className="review-box" style={{ marginTop: 16 }}>
+          <div className="review-head">
+            <h2 className="sec-title">
+              📚 该复习了 <span className="review-count">{today.review.length} 本</span>
+            </h2>
+            <button className="btn primary big" onClick={() => onOpenItem(today.review![0].itemId)}>
+              ▶ 开始复习
+            </button>
+          </div>
+          <p className="saved-hint" style={{ margin: "2px 0 8px" }}>
+            点「开始复习」从 <b>{today.review[0].title}</b> 开始，一本一本轮着来，读完一本自动带你去下一本。
+          </p>
           <ul className="review-list">
-            {today.review.map((b) => (
+            {today.review.map((b, i) => (
               <li key={b.bookId}>
                 <button className="review-item" onClick={() => onOpenItem(b.itemId)}>
+                  <span className="review-num">{i + 1}</span>
                   <span className="review-title">{b.title}</span>
                   <span className="tag lv">{b.level}</span>
-                  <span className="tag warm">逾期 {b.dueDays} 天</span>
                   <span className="saved-hint">已读 {b.readCount} 遍</span>
                 </button>
               </li>
@@ -380,10 +427,12 @@ export default function HomeView({
         <button className="btn" onClick={onBrowse}>
           打开书架
         </button>
-        <button className="btn" onClick={onGrowth}>
-          看看成长
-        </button>
-        <button className="btn" onClick={onOpenMap}>
+        {!kidMode && (
+          <button className="btn" onClick={onGrowth}>
+            看看成长
+          </button>
+        )}
+        <button className="btn" onClick={onSight}>
           去练高频词
         </button>
         <span className="saved-hint">

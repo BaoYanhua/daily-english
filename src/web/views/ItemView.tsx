@@ -250,6 +250,7 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
   const [recs, setRecs] = useState<RecordingRow[]>([]);
   const [hint, setHint] = useState<string | null>(null);
   const [nextBook, setNextBook] = useState<{ itemId: string; title: string; level: string } | null>(null);
+  const [reviewBooks, setReviewBooks] = useState<Array<{ itemId: string; title: string; level: string; readCount: number }>>([]);
   const [justFinished, setJustFinished] = useState(false);
 
   const counted = useRef(false);
@@ -303,8 +304,8 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
     if (!detail) return;
     lastPos.current = pos;
     lastDur.current = dur;
-    // 点「标记读完」是明确的读完动作，每次都要算又读了一遍
-    const countPlay = forcePlay || !counted.current;
+    // 只有「看完 / 标记读完」才 +1 遍（以前打开视频第一秒就 +1、看完再 +1 → 读一次 = 2 遍）
+    const countPlay = forcePlay;
     counted.current = true;
     const done = finished || (dur > 0 && pos / dur > 0.95);
     api
@@ -359,6 +360,23 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
     };
   }, [detail]);
 
+  // 复习队列：这本书是不是「该复习了」里的？是的话显示第几本 / 下一本
+  useEffect(() => {
+    let alive = true;
+    api
+      .today()
+      .then((t) => {
+        if (!alive) return;
+        setReviewBooks(
+          (t.review ?? []).map((b) => ({ itemId: b.itemId, title: b.title, level: b.level, readCount: b.readCount }))
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [itemId]);
+
   if (error) {
     return (
       <>
@@ -384,6 +402,9 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
   const startAt = detail.progress?.position ?? 0;
   // 当前看的是视频时不给录音（对着动画片跟读没意义）
   const showRecorder = !current || !current.mime.startsWith("video/");
+  const reviewIdx = reviewBooks.findIndex((b) => b.itemId === itemId);
+  const isReviewBook = reviewIdx >= 0;
+  const reviewNext = isReviewBook ? reviewBooks[reviewIdx + 1] ?? null : null;
 
   return (
     <>
@@ -395,6 +416,13 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
         <span className="pill">{detail.item.level ?? "未分级"}</span>
         {hint && <span className="saved-hint">{hint}</span>}
       </div>
+
+      {isReviewBook && (
+        <div className="review-strip">
+          📚 复习 · 第 {reviewIdx + 1} / {reviewBooks.length} 本
+          <span className="saved-hint">看完一本，会自动带你去下一本</span>
+        </div>
+      )}
 
       <div className="asset-tabs">
         {detail.assets.map((a) => (
@@ -425,9 +453,23 @@ export default function ItemView({ itemId, onBack, onOpenItem }: Props) {
 
       {justFinished && (
         <div className="next-bar">
-          <span className="next-done">🎉 这本读完啦</span>
+          <span className="next-done">{isReviewBook ? "🎉 这本复习完啦" : "🎉 这本读完啦"}</span>
           <span className="spacer" />
-          {nextBook ? (
+          {isReviewBook ? (
+            reviewNext ? (
+              <button
+                className="btn primary"
+                onClick={() => {
+                  setJustFinished(false);
+                  onOpenItem?.(reviewNext.itemId);
+                }}
+              >
+                ▶ 下一本复习：{reviewNext.title}
+              </button>
+            ) : (
+              <span className="saved-hint">这是最后一本复习书，今天复习完成啦 🎉</span>
+            )
+          ) : nextBook ? (
             <button
               className="btn primary"
               onClick={() => {
