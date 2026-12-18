@@ -45,6 +45,8 @@ export interface AnimSeriesInfo {
   variants: AnimVariantInfo[];
   /** 默认版本 id */
   defaultVariant: string | null;
+  /** 已经看过几集（默认口径：该系列里 finished 过的视频数） */
+  finished: number;
 }
 
 export interface AnimEpisode {
@@ -114,7 +116,7 @@ export function listAnimTiers(db: DatabaseSync): AnimTierInfo[] {
 
 /* ---------------- 部 ---------------- */
 
-export function listAnimSeries(db: DatabaseSync, tier: string): AnimSeriesInfo[] {
+export function listAnimSeries(db: DatabaseSync, tier: string, childId?: string): AnimSeriesInfo[] {
   const aggRows = db
     .prepare(
       `SELECT series, series_name AS name,
@@ -145,6 +147,20 @@ export function listAnimSeries(db: DatabaseSync, tier: string): AnimSeriesInfo[]
     vmap.set(v.series, arr);
   }
 
+  // 已看集数（按系列；同一集多个字幕版本只算一个）
+  const finMap = new Map<string, number>();
+  if (childId) {
+    const frows = db
+      .prepare(
+        `SELECT r.series AS series, COUNT(DISTINCT lower(r.name)) AS n
+           FROM resource_progress p JOIN resources r ON r.id = p.resource_id
+          WHERE r.tier = ? AND r.kind = 'video' AND p.child_id = ? AND p.finished = 1
+          GROUP BY r.series`
+      )
+      .all(tier, childId) as Array<{ series: string; n: number }>;
+    for (const f of frows) finMap.set(f.series, f.n);
+  }
+
   return aggRows.map((r) => {
     const vs = (vmap.get(r.series) ?? [])
       .slice()
@@ -156,16 +172,18 @@ export function listAnimSeries(db: DatabaseSync, tier: string): AnimSeriesInfo[]
         hidden: v.variant === "zh",
       }));
     const def = pickDefaultVariant(vs.filter((v) => !v.hidden).map((v) => v.id).concat(vs.map((v) => v.id)));
+    const episodeCount = vs.find((v) => v.id === def)?.count ?? 0;
     return {
       series: r.series,
       name: r.name,
       tier,
-      episodeCount: vs.find((v) => v.id === def)?.count ?? 0,
+      episodeCount,
       audioCount: r.audioCount,
       docCount: r.docCount,
       sizeGB: +(r.size / 1e9).toFixed(1),
       variants: vs,
       defaultVariant: def,
+      finished: Math.min(episodeCount, finMap.get(r.series) ?? 0),
     };
   });
 }

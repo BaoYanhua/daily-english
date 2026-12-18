@@ -65,6 +65,7 @@ export default function MediaView({ kind, initialCollection }: { kind: "video" |
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState<MediaItem | null>(null);
+  const [listFilter, setListFilter] = useState<"all" | "unfinished" | "done">("all");
 
   useEffect(() => {
     setCollections(null);
@@ -100,6 +101,16 @@ export default function MediaView({ kind, initialCollection }: { kind: "video" |
   const active = useMemo(() => collections?.find((c) => c.id === collection) ?? null, [collections, collection]);
   const groups = useMemo(() => groupItems(items), [items]);
   const isRazAudio = collection === RAZ_AUDIO_ID;
+
+  useEffect(() => {
+    setListFilter("all");
+  }, [collection, group]);
+
+  const shownGroups = useMemo(() => {
+    if (listFilter === "done") return groups.filter((g) => g.finished > 0);
+    if (listFilter === "unfinished") return groups.filter((g) => g.finished < g.variants.length);
+    return groups;
+  }, [groups, listFilter]);
 
   /** 点卡片：RAZ 音频跳到书页；其它播视频/音频 */
   function open(item: MediaItem) {
@@ -209,8 +220,27 @@ export default function MediaView({ kind, initialCollection }: { kind: "video" |
         共 {groups.length} 部（{total} 个文件）。同一部的双语版和纯英文版合在一张卡片里。
       </p>
 
+      {/* 筛选：全部 / 还没听（看） / 听过（看） */}
+      <div className="tag-row" style={{ marginBottom: 10 }}>
+        {(
+          [
+            ["all", "全部", groups.length],
+            ["unfinished", kind === "audio" ? "还没听" : "还没看", groups.filter((g) => g.finished < g.variants.length).length],
+            ["done", kind === "audio" ? "听过" : "看过", groups.filter((g) => g.finished > 0).length],
+          ] as const
+        ).map(([id, label, n]) => (
+          <button
+            key={id}
+            className={"chip" + (listFilter === id ? " on" : "")}
+            onClick={() => setListFilter(id)}
+          >
+            {label} <span className="chip-sub">{n}</span>
+          </button>
+        ))}
+      </div>
+
       <ul className="media-grid">
-        {groups.map((g) => {
+        {shownGroups.map((g) => {
           const allWatched = g.finished >= g.variants.length;
           // 默认先播「双语讲解 / 正课」，不要一上来就播磨耳朵版
           const ordered = [...g.variants].sort(
@@ -257,7 +287,17 @@ export default function MediaView({ kind, initialCollection }: { kind: "video" |
         })}
       </ul>
 
-      {groups.length === 0 && <div className="empty">这个分类下没有内容</div>}
+      {shownGroups.length === 0 && (
+        <div className="empty">
+          {groups.length === 0
+            ? "这个分类下没有内容"
+            : listFilter === "done"
+            ? kind === "audio"
+              ? "还没听过这个分类里的内容"
+              : "还没看过这个分类里的内容"
+            : "这个分类都" + (kind === "audio" ? "听" : "看") + "过了 🎉"}
+        </div>
+      )}
 
       {/* 播放器 */}
       {playing && (

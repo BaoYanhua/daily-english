@@ -36,6 +36,8 @@ export default function AnimationView({ initialSeries }: { initialSeries?: strin
   const [detail, setDetail] = useState<AnimSeriesDetail | null>(null);
   const [showHidden, setShowHidden] = useState(false);
   const [levelFilter, setLevelFilter] = useState("all");
+  const [epFilter, setEpFilter] = useState<"all" | "unseen" | "seen">("all");
+  const [seriesFilter, setSeriesFilter] = useState<"all" | "new" | "seen">("all");
   const [limit, setLimit] = useState(EP_PAGE);
   const [playing, setPlaying] = useState<AnimEpisode | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +70,7 @@ export default function AnimationView({ initialSeries }: { initialSeries?: strin
     setDetail(null);
     setShowHidden(false);
     setLevelFilter(lv || "all");
+    setEpFilter("all");
     setLimit(EP_PAGE);
     setLoadingSeries(true);
     api
@@ -85,6 +88,7 @@ export default function AnimationView({ initialSeries }: { initialSeries?: strin
     setDetail(null);
     setShowHidden(false);
     setLevelFilter("all");
+    setEpFilter("all");
     setLimit(EP_PAGE);
     setLoadingSeries(true);
     api
@@ -136,12 +140,22 @@ export default function AnimationView({ initialSeries }: { initialSeries?: strin
     const all = detail?.episodes ?? [];
     return levelFilter === "all" ? all : all.filter((e) => e.level === levelFilter);
   }, [detail, levelFilter]);
+  const shownEpisodes = useMemo(() => {
+    if (epFilter === "all") return episodes;
+    return epFilter === "seen" ? episodes.filter((e) => e.finished) : episodes.filter((e) => !e.finished);
+  }, [episodes, epFilter]);
   const finishedCount = useMemo(() => episodes.filter((e) => e.finished).length, [episodes]);
+  const filteredSeries = useMemo(() => {
+    const all = seriesList ?? [];
+    if (seriesFilter === "new") return all.filter((s) => s.finished === 0);
+    if (seriesFilter === "seen") return all.filter((s) => s.finished > 0);
+    return all;
+  }, [seriesList, seriesFilter]);
 
   function nextEpisode(): AnimEpisode | null {
     if (!playing) return null;
-    const i = episodes.findIndex((x) => x.resourceId === playing.resourceId);
-    return i >= 0 && i + 1 < episodes.length ? episodes[i + 1] : null;
+    const i = shownEpisodes.findIndex((x) => x.resourceId === playing.resourceId);
+    return i >= 0 && i + 1 < shownEpisodes.length ? shownEpisodes[i + 1] : null;
   }
 
   if (error) return <div className="banner error">{error}</div>;
@@ -169,6 +183,7 @@ export default function AnimationView({ initialSeries }: { initialSeries?: strin
               setSeries(null);
               setDetail(null);
               setLevelFilter("all");
+              setSeriesFilter("all");
             }}
           >
             <b>{t.name}</b>
@@ -251,6 +266,28 @@ export default function AnimationView({ initialSeries }: { initialSeries?: strin
                 </div>
               )}
 
+              <div className="anim-variants">
+                <span className="saved-hint">看没看过：</span>
+                {(
+                  [
+                    ["all", "全部", episodes.length],
+                    ["unseen", "没看", episodes.length - finishedCount],
+                    ["seen", "已看", finishedCount],
+                  ] as const
+                ).map(([id, label, n]) => (
+                  <button
+                    key={id}
+                    className={"chip" + (epFilter === id ? " on" : "")}
+                    onClick={() => {
+                      setEpFilter(id);
+                      setLimit(EP_PAGE);
+                    }}
+                  >
+                    {label} <span className="chip-sub">{n}</span>
+                  </button>
+                ))}
+              </div>
+
               <p className="saved-hint" style={{ marginTop: -4 }}>
                 {detail.variant === "en-sub"
                   ? "默认选「英语原声 + 英文字幕」。中文配音版收在「更多版本」里，平时不主推。"
@@ -262,7 +299,7 @@ export default function AnimationView({ initialSeries }: { initialSeries?: strin
               </p>
 
               <ul className="anim-ep-list">
-                {episodes.slice(0, limit).map((ep, i) => (
+                {shownEpisodes.slice(0, limit).map((ep, i) => (
                   <li key={ep.resourceId}>
                     <button
                       className={"anim-ep" + (ep.finished ? " done" : "")}
@@ -276,14 +313,18 @@ export default function AnimationView({ initialSeries }: { initialSeries?: strin
                   </li>
                 ))}
               </ul>
-              {episodes.length > limit && (
+              {shownEpisodes.length > limit && (
                 <div style={{ textAlign: "center", margin: "12px 0" }}>
                   <button className="btn" onClick={() => setLimit((n) => n + EP_PAGE)}>
-                    显示更多（还有 {episodes.length - limit} 集）
+                    显示更多（还有 {shownEpisodes.length - limit} 集）
                   </button>
                 </div>
               )}
-              {episodes.length === 0 && <div className="empty">这个版本没有视频</div>}
+              {shownEpisodes.length === 0 && (
+                <div className="empty">
+                  {episodes.length === 0 ? "这个版本没有视频" : epFilter === "seen" ? "还没看过这一部的任何一集" : "都看完了 🎉"}
+                </div>
+              )}
             </>
           )}
         </div>
@@ -298,12 +339,34 @@ export default function AnimationView({ initialSeries }: { initialSeries?: strin
           {!seriesList ? (
             <div className="empty">加载中…</div>
           ) : (
+            <>
+              <div className="anim-variants">
+                {(
+                  [
+                    ["all", "全部", seriesList.length],
+                    ["new", "还没看", seriesList.filter((s) => s.finished === 0).length],
+                    ["seen", "看过", seriesList.filter((s) => s.finished > 0).length],
+                  ] as const
+                ).map(([id, label, n]) => (
+                  <button
+                    key={id}
+                    className={"chip" + (seriesFilter === id ? " on" : "")}
+                    onClick={() => setSeriesFilter(id)}
+                  >
+                    {label} <span className="chip-sub">{n}</span>
+                  </button>
+                ))}
+              </div>
+              {filteredSeries.length === 0 ? (
+                <div className="empty">{seriesFilter === "seen" ? "这一档还没看过任何一部" : "这一档都看过了 🎉"}</div>
+              ) : (
             <div className="anim-series-grid">
-              {seriesList.map((s) => (
+              {filteredSeries.map((s) => (
                 <button key={s.series} className="anim-series-card" onClick={() => openSeries(s)}>
                   <div className="anim-series-name">{s.name}</div>
                   <div className="anim-series-meta">
                     {s.episodeCount} 集
+                    {s.finished > 0 && <> · 已看 {s.finished}</>}
                     {s.audioCount > 0 && <> · 音频 {s.audioCount}</>}
                     {s.docCount > 0 && <> · 绘本/文档 {s.docCount}</>} · {s.sizeGB} GB
                   </div>
@@ -320,6 +383,8 @@ export default function AnimationView({ initialSeries }: { initialSeries?: strin
                 </button>
               ))}
             </div>
+              )}
+            </>
           )}
         </>
       )}

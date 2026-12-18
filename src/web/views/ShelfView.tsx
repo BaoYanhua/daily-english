@@ -88,6 +88,7 @@ export default function ShelfView({
   const [q, setQ] = useState("");
   const [search, setSearch] = useState<ShelfBooksPayload | null>(null);
   const [refresh, setRefresh] = useState(0);
+  const [filter, setFilter] = useState<"all" | "unread" | "read" | "due" | "mastered">("all");
 
   /* 载入总览 */
   useEffect(() => {
@@ -176,6 +177,24 @@ export default function ShelfView({
   const currentLevelInfo = series?.levels.find((l) => l.level === level);
   const nextUnread = useMemo(() => data?.books.find((b) => b.finished === 0) ?? null, [data]);
   const dueBooks = useMemo(() => (data?.books ?? []).filter((b) => b.dueDays !== null), [data]);
+  const filterCounts = useMemo(() => {
+    const bs = data?.books ?? [];
+    return {
+      all: bs.length,
+      unread: bs.filter((b) => b.finished === 0).length,
+      read: bs.filter((b) => b.finished === 1).length,
+      due: bs.filter((b) => b.dueDays !== null).length,
+      mastered: bs.filter((b) => b.mastered === 1).length,
+    };
+  }, [data]);
+  const filteredBooks = useMemo(() => {
+    const bs = data?.books ?? [];
+    if (filter === "unread") return bs.filter((b) => b.finished === 0);
+    if (filter === "read") return bs.filter((b) => b.finished === 1);
+    if (filter === "due") return bs.filter((b) => b.dueDays !== null);
+    if (filter === "mastered") return bs.filter((b) => b.mastered === 1);
+    return bs;
+  }, [data, filter]);
 
   if (error) return <div className="banner error">{error}</div>;
   if (!summary) return <div className="empty">加载中…</div>;
@@ -197,7 +216,14 @@ export default function ShelfView({
       {/* 系列切换 */}
       <div className="nav" style={{ marginBottom: 12 }}>
         {summary.series.map((s, i) => (
-          <button key={s.id} className={seriesIdx === i ? "on" : ""} onClick={() => setSeriesIdx(i)}>
+          <button
+            key={s.id}
+            className={seriesIdx === i ? "on" : ""}
+            onClick={() => {
+              setSeriesIdx(i);
+              setFilter("all");
+            }}
+          >
             {s.name}
             <span className="chip-sub">
               {s.finished}/{s.total}
@@ -222,7 +248,10 @@ export default function ShelfView({
               <button
                 key={l.level}
                 className={"level-chip" + (level === l.level ? " on" : "") + (p === 100 ? " done" : "")}
-                onClick={() => setLevel(l.level)}
+                onClick={() => {
+                  setLevel(l.level);
+                  setFilter("all");
+                }}
                 title={`${l.level}：已读 ${l.finished} / 共 ${l.total}`}
               >
                 <span className="level-name">{levelLabel(l.level)}</span>
@@ -265,6 +294,29 @@ export default function ShelfView({
         </div>
       )}
 
+      {/* 快速筛选：还没读 / 已读 / 该复习 / 已掌握 */}
+      {!search && data && (
+        <div className="tag-row" style={{ marginBottom: 10 }}>
+          {(
+            [
+              ["all", "全部", filterCounts.all],
+              ["unread", "还没读", filterCounts.unread],
+              ["read", "已读", filterCounts.read],
+              ["due", "该复习", filterCounts.due],
+              ["mastered", "已掌握", filterCounts.mastered],
+            ] as const
+          ).map(([id, label, n]) => (
+            <button
+              key={id}
+              className={"chip" + (filter === id ? " on" : "")}
+              onClick={() => setFilter(id)}
+            >
+              {label} <span className="chip-sub">{n}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {search && (
         <>
           <p className="saved-hint" style={{ marginTop: -4 }}>
@@ -300,7 +352,7 @@ export default function ShelfView({
       {/* 书列表 */}
       {!search && data && (
         <>
-          {dueBooks.length > 0 && (
+          {dueBooks.length > 0 && (filter === "all" || filter === "due") && (
             <section className="vault-block" style={{ marginBottom: 14 }}>
               <h2 className="sec-title">该复习了（{dueBooks.length}）</h2>
               <ul className="book-grid">
@@ -336,7 +388,7 @@ export default function ShelfView({
           )}
 
           <ul className="book-grid">
-            {data.books.map((b) => (
+            {filteredBooks.map((b) => (
               <li
                 key={b.bookId}
                 className={"book-card" + (b.finished ? " read" : "")}
@@ -377,6 +429,17 @@ export default function ShelfView({
       )}
 
       {!search && data && data.books.length === 0 && <div className="empty">这个级别下还没有书</div>}
+      {!search && data && data.books.length > 0 && filteredBooks.length === 0 && (
+        <div className="empty">
+          {filter === "unread"
+            ? "这一级都读过了 🎉"
+            : filter === "read"
+            ? "这一级还没读过书"
+            : filter === "due"
+            ? "今天没有该复习的书"
+            : "还没有已掌握的书"}
+        </div>
+      )}
 
       <p className="saved-hint" style={{ marginTop: 18 }}>
         读完会自动记录遍数和下次复习时间。读满 3 遍算掌握。

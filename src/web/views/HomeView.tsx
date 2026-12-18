@@ -295,7 +295,7 @@ export default function HomeView({
           <h2 className="sec-title">
             该复习了
             <span className="saved-hint" style={{ fontWeight: 400 }}>
-              读完隔 2 / 4 / 7 / 15 天回来过一遍，读满 3 遍或标已掌握就不用再复习
+              读完第 1 遍隔 1 天、第 2 遍隔 3 天回来过一遍；读满 3 遍或标「已掌握」就不用再复习
             </span>
           </h2>
           <ul className="review-list">
@@ -305,6 +305,29 @@ export default function HomeView({
                   <span className="review-title">{b.title}</span>
                   <span className="tag lv">{b.level}</span>
                   <span className="tag warm">逾期 {b.dueDays} 天</span>
+                  <span className="saved-hint">已读 {b.readCount} 遍</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {today?.review && today.review.length === 0 && today.reviewSoon && today.reviewSoon.length > 0 && (
+        <section style={{ marginTop: 16 }}>
+          <h2 className="sec-title">
+            该复习了
+            <span className="saved-hint" style={{ fontWeight: 400 }}>
+              今天没有到期的；快到的这几本：
+            </span>
+          </h2>
+          <ul className="review-list">
+            {today.reviewSoon.map((b) => (
+              <li key={b.bookId}>
+                <button className="review-item" onClick={() => onOpenItem(b.itemId)}>
+                  <span className="review-title">{b.title}</span>
+                  <span className="tag lv">{b.level}</span>
+                  <span className="tag warm">{b.daysLeft === 1 ? "明天" : b.daysLeft + " 天后"}复习</span>
                   <span className="saved-hint">已读 {b.readCount} 遍</span>
                 </button>
               </li>

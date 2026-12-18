@@ -78,6 +78,8 @@ export interface TodayPayload {
   goals?: { weeklyDays: number; dailyMinutes: number };
   /** 今天该复习的书 */
   review?: DueBook[];
+  /** 还没到期、过几天要复习的书（review 为空时给家长看个「下次什么时候」） */
+  reviewSoon?: Array<DueBook & { daysLeft: number }>;
   /** 最近 7 天的完成情况 */
   week?: { days: number; minutes: number; strip: Array<{ date: string; done: boolean }> };
 }
@@ -266,6 +268,7 @@ export interface DueBook {
   seriesId: string;
   readCount: number;
   dueDays: number;
+  daysLeft?: number;
 }
 
 /* ---------------- 动画 / 音频 ---------------- */
@@ -362,6 +365,7 @@ export interface AnimSeriesInfo {
   sizeGB: number;
   variants: AnimVariant[];
   defaultVariant: string | null;
+  finished: number;
 }
 
 export interface AnimEpisode {

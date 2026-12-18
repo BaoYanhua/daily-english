@@ -15,7 +15,13 @@ import { importV1 } from "./importV1.ts";
 import { buildCoverage } from "./coverage.ts";
 import { buildMaterials } from "./materials.ts";
 import { buildLibrary, buildCollections } from "./library.ts";
-import { buildShelfSummary, buildShelfBooksByLevel, nextBookAfter, buildDueBooks } from "./shelfBrowser.ts";
+import {
+  buildShelfSummary,
+  buildShelfBooksByLevel,
+  nextBookAfter,
+  buildDueBooks,
+  buildUpcomingBooks,
+} from "./shelfBrowser.ts";
 import { buildMediaCollections, buildMediaItems, markResourceProgress } from "./mediaLibrary.ts";
 import { listAnimTiers, listAnimSeries, getAnimSeries } from "./animation.ts";
 import { buildRoadmap } from "./roadmap.ts";
@@ -533,7 +539,8 @@ export function createApp(opts: AppOptions): http.Server {
 
       if (p === "/api/animation/series" && method === "GET") {
         const tier = url.searchParams.get("tier") ?? "01";
-        return sendJson(res, 200, { tier, series: listAnimSeries(db, tier) });
+        const child = ensureChild(db);
+        return sendJson(res, 200, { tier, series: listAnimSeries(db, tier, child.id) });
       }
 
       if (p === "/api/animation/episodes" && method === "GET") {
@@ -967,6 +974,7 @@ export function createApp(opts: AppOptions): http.Server {
           goals: getGoals(db),
           week: buildWeekProgress(db, child.id),
           review: buildDueBooks(db, child.id),
+          reviewSoon: buildUpcomingBooks(db, child.id),
         });
       }
 

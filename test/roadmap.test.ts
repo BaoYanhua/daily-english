@@ -265,6 +265,23 @@ test("默认版本优先级：英文字幕 → 中英双语 → 无字幕 → �
   assert.equal(pickDefaultVariant([]), null);
 });
 
+test("动画：已看集数（看过的部 / 没看过的部 筛选要用）", () => {
+  const env = makeEnv();
+  try {
+    seedAnimation(env.db);
+    env.db
+      .prepare("INSERT INTO resource_progress (child_id, resource_id, finished, play_count) VALUES (?, 'p1', 1, 1)")
+      .run(env.childId);
+    const s = listAnimSeries(env.db, "03", env.childId).find((x) => x.series === "peppa")!;
+    assert.equal(s.finished, 1, "看过 1 集");
+    assert.equal(s.episodeCount, 2);
+    const s0 = listAnimSeries(env.db, "03")[0];
+    assert.equal(s0.finished, 0, "不传 childId 就是 0");
+  } finally {
+    env.close();
+  }
+});
+
 /* ---------------- 学习路线 ---------------- */
 
 function seedRoadmap(db: DatabaseSync, childId: string): void {

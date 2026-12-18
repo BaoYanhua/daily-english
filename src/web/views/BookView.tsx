@@ -153,7 +153,8 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
     const el = audioRef.current;
     const dur = el?.duration ?? 0;
     try {
-      await api.saveProgress({ itemId, position: dur, finished: true, step: "listen", countPlay: true });
+      // 听一遍只打「听一遍」的勾，不算一遍「读完」（遍数只由「我读完了」+1）
+      await api.saveProgress({ itemId, position: dur, finished: true, step: "listen", countPlay: false });
       setMsg("「听一遍」完成 ✓");
       refreshSteps();
     } catch (e) {
