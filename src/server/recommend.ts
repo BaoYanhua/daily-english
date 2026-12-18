@@ -48,7 +48,8 @@ export function buildRecommendations(
   const childDiff = difficultyOf(childLevel);
   const childBand = bandOf(childLevel);
 
-  const seriesRows = db.prepare("SELECT id, name FROM series ORDER BY name").all() as Array<{
+  // 只推荐「分级读物」类目：动画绘本/教材没有 RAZ 式级别，按级别适配没有意义
+  const seriesRows = db.prepare("SELECT id, name FROM series WHERE kind = '分级读物' ORDER BY name").all() as Array<{
     id: string;
     name: string;
   }>;

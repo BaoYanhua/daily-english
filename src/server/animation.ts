@@ -59,6 +59,8 @@ export interface AnimEpisode {
   variant: string;
   /** 难度标签（littlefox 的 L1…L9；其它动画多为 null） */
   level: string | null;
+  /** 这一集如果有配套绘本（book_resource_link）→ 绘本的 itemId */
+  bookItemId: string | null;
   size: number;
   finished: number;
   playCount: number;
@@ -279,6 +281,18 @@ export function getAnimSeries(
   }
   const picked = [...byName.values()];
 
+  // 这一集有没有配套绘本
+  const linkMap = new Map<string, string>();
+  try {
+    const linkRows = db.prepare("SELECT resource_id, item_id FROM book_resource_link").all() as Array<{
+      resource_id: string;
+      item_id: string;
+    }>;
+    for (const l of linkRows) linkMap.set(l.resource_id, l.item_id);
+  } catch {
+    /* 迁移前的旧库没有这张表 → 当没有绘本 */
+  }
+
   const episodes: AnimEpisode[] = picked.map((r) => ({
     resourceId: r.id,
     name: r.name,
@@ -286,6 +300,7 @@ export function getAnimSeries(
     group: parentDir(r.rel_path),
     variant: r.variant,
     level: r.difficulty,
+    bookItemId: linkMap.get(r.id) ?? null,
     size: r.size_bytes,
     finished: r.finished,
     playCount: r.play_count,

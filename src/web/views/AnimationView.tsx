@@ -28,7 +28,13 @@ function lvNum(l: string): number {
   return Number(l.replace(/\D/g, "")) || 0;
 }
 
-export default function AnimationView({ initialSeries }: { initialSeries?: string }) {
+export default function AnimationView({
+  initialSeries,
+  onOpenItem,
+}: {
+  initialSeries?: string;
+  onOpenItem?: (itemId: string) => void;
+}) {
   const [tiers, setTiers] = useState<AnimTierInfo[] | null>(null);
   const [tier, setTier] = useState("01");
   const [seriesList, setSeriesList] = useState<AnimSeriesInfo[] | null>(null);
@@ -319,6 +325,16 @@ export default function AnimationView({ initialSeries }: { initialSeries?: strin
                       <span className="anim-ep-name">{ep.name}</span>
                       <span className="anim-ep-size">{bytes(ep.size)}</span>
                     </button>
+                    {ep.bookItemId && (
+                      <button
+                        className="anim-ep-book"
+                        title="看这一集的绘本"
+                        aria-label="看这一集的绘本"
+                        onClick={() => onOpenItem?.(ep.bookItemId as string)}
+                      >
+                        📖
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>

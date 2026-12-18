@@ -281,7 +281,9 @@ export default function App() {
           <RoadmapView onNavigate={(tab, sub) => goTab(tab as Tab, sub)} />
         )}
 
-        {view.t === "tab" && view.tab === "cartoon" && <AnimationView initialSeries={view.sub} />}
+        {view.t === "tab" && view.tab === "cartoon" && (
+          <AnimationView initialSeries={view.sub} onOpenItem={(itemId) => setView({ t: "item", itemId })} />
+        )}
 
         {view.t === "tab" && view.tab === "sight" && <SightView />}
 

@@ -104,3 +104,44 @@ export async function renderBookPage(pdfUrl: string, box: PageBox, targetLong = 
 export function warmDoc(pdfUrl: string): void {
   void loadDoc(pdfUrl).catch(() => {});
 }
+
+/* ---------------- 通用 PDF（普通绘本，非 RAZ 跨页版） ---------------- */
+
+/** 这个 PDF 一共有几页 */
+export async function pdfPageCount(pdfUrl: string): Promise<number> {
+  const doc = await loadDoc(pdfUrl);
+  return doc.numPages;
+}
+
+/**
+ * 渲染 PDF 的某一整页（1 起）→ JPEG dataURL。
+ * 用在「动画绘本」这类普通 PDF 书上：不需要裁剪，整页显示就行。
+ */
+export async function renderPdfPage(pdfUrl: string, pdfPage: number, targetLong = 1100): Promise<string> {
+  const key = pdfUrl + "@p" + pdfPage + "@" + targetLong;
+  const cached = imgCache.get(key);
+  if (cached) return cached;
+
+  const doc = await loadDoc(pdfUrl);
+  const page = await doc.getPage(pdfPage);
+  const base = page.getViewport({ scale: 1 });
+  const scale = targetLong / Math.max(base.width, base.height);
+  const viewport = page.getViewport({ scale });
+
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(viewport.width);
+  canvas.height = Math.round(viewport.height);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas 不可用");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvasContext: ctx, viewport }).promise;
+
+  const url = canvas.toDataURL("image/jpeg", 0.86);
+  imgCache.set(key, url);
+  if (imgCache.size > MAX_CACHE) {
+    const first = imgCache.keys().next().value;
+    if (first) imgCache.delete(first);
+  }
+  return url;
+}

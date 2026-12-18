@@ -80,6 +80,8 @@ export default function ShelfView({
   initialLevel?: string;
 }) {
   const [summary, setSummary] = useState<ShelfSummary | null>(null);
+  /** 类目 tab：分级读物 / 动画绘本 / 教材 */
+  const [kind, setKind] = useState<string>("");
   const [seriesIdx, setSeriesIdx] = useState(0);
   const [level, setLevel] = useState<string | null>(null);
   const [data, setData] = useState<ShelfBooksPayload | null>(null);
@@ -97,15 +99,18 @@ export default function ShelfView({
       .then((s) => {
         setSummary(s);
         if (initialLevel) {
-          const si = s.series.findIndex((x) => x.levels.some((l) => l.level === initialLevel));
-          if (si >= 0) {
-            setSeriesIdx(si);
+          const hit = s.series.find((x) => x.levels.some((l) => l.level === initialLevel));
+          if (hit) {
+            const inKind = s.series.filter((x) => x.kind === hit.kind);
+            setKind(hit.kind);
+            setSeriesIdx(Math.max(0, inKind.findIndex((x) => x.id === hit.id)));
             setLevel(initialLevel);
             return;
           }
         }
         // 默认选第一个有未读书的级别
         const first = s.series[0];
+        if (first) setKind(first.kind);
         if (first) {
           const lv = first.levels.find((l) => l.finished < l.total) ?? first.levels[0];
           setLevel(lv ? lv.level : null);
@@ -114,7 +119,23 @@ export default function ShelfView({
       .catch((e: Error) => setError(e.message));
   }, []);
 
-  const series: ShelfSeriesSummary | undefined = summary?.series[seriesIdx];
+  const kinds = useMemo(() => {
+    const seen: string[] = [];
+    for (const s of summary?.series ?? []) if (!seen.includes(s.kind)) seen.push(s.kind);
+    return seen;
+  }, [summary]);
+  const kindSeries = useMemo(
+    () => (summary?.series ?? []).filter((s) => s.kind === kind),
+    [summary, kind]
+  );
+  const series: ShelfSeriesSummary | undefined = kindSeries[seriesIdx];
+
+  function pickKind(k: string) {
+    setKind(k);
+    setSeriesIdx(0);
+    setLevel(null);
+    setFilter("all");
+  }
 
   /* 切系列时自动选一个级别 */
   useEffect(() => {
@@ -213,9 +234,24 @@ export default function ShelfView({
         </span>
       </div>
 
+      {/* 类目切换：分级读物 / 动画绘本 / 教材 */}
+      {kinds.length > 1 && (
+        <div className="kind-tabs">
+          {kinds.map((k) => {
+            const n = (summary?.series ?? []).filter((s) => s.kind === k).reduce((a, s) => a + s.total, 0);
+            return (
+              <button key={k} className={"kind-tab" + (kind === k ? " on" : "")} onClick={() => pickKind(k)}>
+                {k}
+                <span className="chip-sub">{n}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* 系列切换 */}
       <div className="nav" style={{ marginBottom: 12 }}>
-        {summary.series.map((s, i) => (
+        {kindSeries.map((s, i) => (
           <button
             key={s.id}
             className={seriesIdx === i ? "on" : ""}
@@ -239,8 +275,8 @@ export default function ShelfView({
         onChange={(e) => setQ(e.target.value)}
       />
 
-      {/* 级别导航：每个级别带进度条 */}
-      {series && (
+      {/* 级别导航：每个级别带进度条（只有 1 个级别时不用显示） */}
+      {series && series.levels.length > 1 && (
         <div className="level-bar">
           {series.levels.map((l) => {
             const p = pct(l.finished, l.total);
@@ -271,7 +307,7 @@ export default function ShelfView({
       {!search && series && currentLevelInfo && (
         <div className="level-head">
           <div>
-            <b>{currentLevelInfo.level}</b>
+            <b>{currentLevelInfo.level === "未分级" ? "全部" : currentLevelInfo.level}</b>
             <span className="saved-hint" style={{ marginLeft: 8 }}>
               已读 {currentLevelInfo.finished} / 共 {currentLevelInfo.total}
               {currentLevelInfo.mastered > 0 && " · 掌握 " + currentLevelInfo.mastered}

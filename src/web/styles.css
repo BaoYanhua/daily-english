@@ -3392,3 +3392,36 @@ iframe.pdf {
   cursor: pointer;
 }
 .mode-toggle:hover { border-color: #9db3dc; color: #3b6ef5; background: #f6f9ff; }
+
+/* ---------- 书架 · 类目 tab（分级读物 / 动画绘本 / 教材） ---------- */
+
+.kind-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 2px 0 12px; }
+.kind-tab {
+  border: 1.5px solid #dbe2ee;
+  background: #fff;
+  color: #3a4763;
+  border-radius: 12px;
+  padding: 8px 16px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.kind-tab .chip-sub { font-weight: 500; color: #8a95ab; font-size: 12px; }
+.kind-tab.on { background: #eef4ff; border-color: #3b6ef5; color: #1f3f9e; }
+
+/* 动画集旁边的「绘本」小按钮 */
+.anim-ep-list li { display: flex; align-items: stretch; gap: 4px; }
+.anim-ep-list li > .anim-ep { flex: 1 1 auto; min-width: 0; }
+.anim-ep-book {
+  flex: none;
+  width: 34px;
+  border: 1px solid #e8d9b0;
+  background: #fffaf0;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 15px;
+}
+.anim-ep-book:hover { background: #fff3d6; }

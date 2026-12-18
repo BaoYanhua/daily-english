@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, mediaUrl } from "../api.ts";
 import type { BookPack, ItemDetail } from "../api.ts";
-import { renderBookPage } from "../lib/pdfDoc.ts";
+import { renderBookPage, renderPdfPage, pdfPageCount } from "../lib/pdfDoc.ts";
 import { BOOK_TABS } from "../../shared/bookTabs.ts";
 
 interface Props {
@@ -44,6 +44,8 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
   const [nextBook, setNextBook] = useState<{ itemId: string; title: string } | null>(null);
   const [todayReadItemId, setTodayReadItemId] = useState<string | null>(null);
   const [reviewBooks, setReviewBooks] = useState<Array<{ itemId: string; title: string; level: string; readCount: number }>>([]);
+  /** 普通 PDF 绘本（非 RAZ 跨页版）的总页数 */
+  const [pdfTotal, setPdfTotal] = useState<number | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -99,10 +101,12 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
 
   const pdfAssetId = pack?.pdfAssetId ?? null;
   const audioAssetId = pack?.audioAssetId ?? null;
+  /** 普通 PDF 绘本：没有 book_pages 布局数据 → 整页渲染着看 */
+  const genericPdf = !!pack && pack.pages.length === 0 && !!pdfAssetId;
 
   /* ---------- 渲染当前书页 ---------- */
   useEffect(() => {
-    if (!pdfAssetId || !pack) return;
+    if (!pdfAssetId || !pack || genericPdf) return;
     const box = pack.pages.find((p) => p.page === pageNo);
     if (!box) {
       setPageImg(null);
@@ -124,13 +128,52 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
     return () => {
       alive = false;
     };
-  }, [pdfAssetId, pack, pageNo]);
+  }, [pdfAssetId, pack, pageNo, genericPdf]);
+
+  /* ---------- 普通 PDF 绘本：页数 + 整页渲染 ---------- */
+  useEffect(() => {
+    if (!genericPdf || !pdfAssetId) return;
+    let alive = true;
+    pdfPageCount(mediaUrl(pdfAssetId))
+      .then((n) => alive && setPdfTotal(n))
+      .catch(() => alive && setPdfTotal(0));
+    return () => {
+      alive = false;
+    };
+  }, [genericPdf, pdfAssetId]);
+
+  useEffect(() => {
+    if (!genericPdf || !pdfAssetId) return;
+    let alive = true;
+    setPageLoading(true);
+    renderPdfPage(mediaUrl(pdfAssetId), pageNo)
+      .then((url) => {
+        if (!alive) return;
+        setPageImg(url);
+        setPageLoading(false);
+      })
+      .catch((e: Error) => {
+        if (!alive) return;
+        setPageLoading(false);
+        setError("书页渲染失败：" + e.message);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [genericPdf, pdfAssetId, pageNo]);
 
   /* ---------- 翻页 ---------- */
   const pageList = useMemo(() => pack?.pages ?? [], [pack]);
-  const curPageIdx = pageList.findIndex((p) => p.page === pageNo);
+  const totalPages = genericPdf ? (pdfTotal ?? 1) : pageList.length;
+  const curPageIdx = genericPdf
+    ? Math.min(Math.max(pageNo - 1, 0), Math.max(totalPages - 1, 0))
+    : pageList.findIndex((p) => p.page === pageNo);
 
   const goPage = (i: number) => {
+    if (genericPdf) {
+      if (i >= 0 && i < totalPages) setPageNo(i + 1);
+      return;
+    }
     const p = pageList[i];
     if (p) setPageNo(p.page);
   };
@@ -139,12 +182,12 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
     if (tab !== "picture" && tab !== "listen") return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowLeft") goPage(Math.max(0, curPageIdx - 1));
-      if (e.key === "ArrowRight") goPage(Math.min(pageList.length - 1, curPageIdx + 1));
+      if (e.key === "ArrowRight") goPage(Math.min(totalPages - 1, curPageIdx + 1));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, curPageIdx, pageList]);
+  }, [tab, curPageIdx, pageList, totalPages, genericPdf]);
 
   /* ---------- 音频 ---------- */
   function togglePlay() {
@@ -195,7 +238,6 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
   const title = detail.item.title;
   const level = detail.item.level ?? "";
   const progress = detail.progress;
-  const totalPages = pageList.length;
   /** 打开的是不是今天「读一本书」任务分到的那本 */
   const isTodayTaskBook = todayReadItemId === itemId;
   /** 是不是从「该复习了」里点进来的复习书 */
@@ -244,7 +286,8 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
         </div>
       )}
 
-      {/* 两个模式 */}
+      {/* 两个模式（普通 PDF 绘本没有音频，不显示 tab） */}
+      {!genericPdf && (
       <div className="book-tabs">
         {BOOK_TABS.map((t) => (
           <button
@@ -256,9 +299,10 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
           </button>
         ))}
       </div>
+      )}
 
       {/* ---------------- 看绘本：纯图，自己翻 ---------------- */}
-      {tab === "picture" && (
+      {!genericPdf && tab === "picture" && (
         <div className="picture-body">
           <div className="picture-stage">
             <button
@@ -313,7 +357,7 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
       )}
 
       {/* ---------------- 听读：音频 + 自己翻页 ---------------- */}
-      {tab === "listen" && (
+      {!genericPdf && tab === "listen" && (
         <div className="listen-body">
           <div className="listen-page">
             <button
@@ -385,6 +429,65 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
               </button>
               {msg && <span className="saved-hint">{msg}</span>}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------------- 普通 PDF 绘本（动画绘本/分级读物/教材）：整页渲染 + 翻页 ---------------- */}
+      {genericPdf && (
+        <div className="picture-body">
+          <div className="picture-stage">
+            <button
+              className="page-turn prev"
+              disabled={curPageIdx <= 0}
+              onClick={() => goPage(curPageIdx - 1)}
+              aria-label="上一页"
+              title="上一页（←）"
+            >
+              ‹
+            </button>
+            <div className="page-box">
+              {pageImg ? (
+                <img className="page-img" src={pageImg} alt={"第 " + pageNo + " 页"} />
+              ) : (
+                <div className="empty">{pageLoading ? "书页加载中…" : "这个 PDF 暂时打不开"}</div>
+              )}
+            </div>
+            <button
+              className="page-turn next"
+              disabled={curPageIdx < 0 || curPageIdx >= totalPages - 1}
+              onClick={() => goPage(curPageIdx + 1)}
+              aria-label="下一页"
+              title="下一页（→）"
+            >
+              ›
+            </button>
+          </div>
+          <div className="picture-foot">
+            <button className="btn small" disabled={curPageIdx <= 0} onClick={() => goPage(0)}>
+              ⤒ 回到封面
+            </button>
+            <span className="saved-hint">
+              第 {curPageIdx + 1} / {totalPages} 页 · 左右方向键也能翻
+            </span>
+            <span className="spacer" />
+            <button className="btn" disabled={curPageIdx <= 0} onClick={() => goPage(curPageIdx - 1)}>
+              ← 上一页
+            </button>
+            <button
+              className="btn primary"
+              disabled={curPageIdx >= totalPages - 1}
+              onClick={() => goPage(curPageIdx + 1)}
+            >
+              下一页 →
+            </button>
+          </div>
+          <div className="picture-foot">
+            <span className="saved-hint">读完啦？点这里：</span>
+            <button className="btn" onClick={() => void markRead()}>
+              ✓ 我读完了
+            </button>
+            {msg && <span className="saved-hint">{msg}</span>}
           </div>
         </div>
       )}

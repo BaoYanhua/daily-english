@@ -560,3 +560,12 @@ node scripts/extract-sentences.ts     # 抽句子 + 书页布局（pdf.js，1867
 - 小朋友模式 / 家长模式切换（默认小朋友：侧栏 6 项）；badge 不再挡「15 分钟」；「去练高频词」改回连 sight
 - 视频类 play_count 不再「打开+1、看完+1」；迁移 015 把 ORT 遍数折半
 - 详见 [docs/改动-2026-12-18-孩子视角改进.md](docs/改动-2026-12-18-孩子视角改进.md)
+
+### 2026-12-18 深夜：其他资源里的绘本接进书架
+
+- `scripts/import-picture-books.ts` → 6,929 本绘本进 items/books：**动画绘本** 5,949（littlefox 4,841 / 佩奇 348 / 卡由 221 / 布鲁伊 154 / 神奇校车 117 / 西游记 108 / 朵拉 57 / 小考拉 46 / 小鼠波波 38 / 波西和皮普 16 / Yakka Dee 3）、**分级读物** 858（Wonders Leveled Readers 766 / 加州科学 92）、**教材** 122（Wonders ReadWrite 50 / Big Book 45 / 文学赏析 27）
+- 迁移 016 `book_resource_link`：littlefox 3,709 本绘本 ↔ 动画集；动画集列表每行多 📖 绘本入口
+- 书架加「类目」tab（分级读物 / 动画绘本 / 教材）；`shelfSummary` 加 `kind`；修 level=NULL 的「未分级」查询；`compareLevel` 支持 L1–L9 / GK–G6
+- 通用 PDF 阅读器：`BookView` 遇 `book_pages` 为空且有 PDF → pdf.js 整页渲染（`renderPdfPage` / `pdfPageCount`），翻页 / 回到封面 / 我读完了 / 下一篇
+- 「今天推荐读」只推 `kind='分级读物'`（之前 18 个系列全列，很多 0 本）
+- 详见 [docs/改动-2026-12-18-绘本接进书架.md](docs/改动-2026-12-18-绘本接进书架.md)

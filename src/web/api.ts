@@ -225,6 +225,8 @@ export interface ShelfLevelSummary {
 export interface ShelfSeriesSummary {
   id: string;
   name: string;
+  /** 类目：分级读物 / 动画绘本 / 教材 */
+  kind: string;
   levels: ShelfLevelSummary[];
   total: number;
   finished: number;
@@ -376,6 +378,7 @@ export interface AnimEpisode {
   group: string;
   variant: string;
   level: string | null;
+  bookItemId: string | null;
   size: number;
   finished: number;
   playCount: number;

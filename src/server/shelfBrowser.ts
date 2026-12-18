@@ -21,6 +21,8 @@ export interface ShelfLevelSummary {
 export interface ShelfSeriesSummary {
   id: string;
   name: string;
+  /** 类目：分级读物 / 动画绘本 / 教材（来自 series.kind） */
+  kind: string;
   levels: ShelfLevelSummary[];
   total: number;
   finished: number;
@@ -41,7 +43,7 @@ export interface ShelfSummary {
 export function buildShelfSummary(db: DatabaseSync, childId: string): ShelfSummary {
   const rows = db
     .prepare(
-      `SELECT s.id AS series_id, s.name AS series_name, i.level AS level,
+      `SELECT s.id AS series_id, s.name AS series_name, s.kind AS kind, i.level AS level,
               COUNT(*) AS total,
               SUM(CASE WHEN COALESCE(p.finished,0) = 1 THEN 1 ELSE 0 END) AS finished,
               SUM(CASE WHEN COALESCE(p.play_count,0) >= 3 THEN 1 ELSE 0 END) AS mastered
@@ -55,6 +57,7 @@ export function buildShelfSummary(db: DatabaseSync, childId: string): ShelfSumma
     .all(childId, childId) as Array<{
     series_id: string;
     series_name: string;
+    kind: string | null;
     level: string | null;
     total: number;
     finished: number;
@@ -68,6 +71,7 @@ export function buildShelfSummary(db: DatabaseSync, childId: string): ShelfSumma
     const cur = bySeries.get(r.series_id) ?? {
       id: r.series_id,
       name: r.series_name,
+      kind: r.kind ?? "其他",
       levels: [],
       total: 0,
       finished: 0,
@@ -108,6 +112,22 @@ export function buildShelfSummary(db: DatabaseSync, childId: string): ShelfSumma
     };
   });
 
+  // 类目顺序：分级读物 → 动画绘本 → 教材；同组里 RAZ / 牛津树 / littlefox 排前面
+  const KIND_ORDER = ["分级读物", "动画绘本", "教材"];
+  const rankOf = (s: { name: string }) => {
+    if (s.name === "RAZ") return 0;
+    if (s.name === "牛津树") return 1;
+    if (s.name.startsWith("littlefox")) return 2;
+    if (s.name.startsWith("Wonders")) return 3;
+    return 10;
+  };
+  series.sort(
+    (a, b) =>
+      KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) ||
+      rankOf(a) - rankOf(b) ||
+      a.name.localeCompare(b.name)
+  );
+
   return {
     series,
     totals: {
@@ -130,6 +150,11 @@ export function compareLevel(a: string, b: string): number {
     if (ort) return 1000 + Number(ort[1]);
     const opw = /^opw\s*(\d+)$/i.exec(lv);
     if (opw) return 2000 + Number(opw[1]);
+    // 动画绘本 / 教材的自有级别：littlefox L1–L9、Wonders GK/G1–G6
+    const lf = /^L(\d+)$/i.exec(lv);
+    if (lf) return 3000 + Number(lf[1]);
+    const g = /^G?\s*(K|[1-6])$/i.exec(lv);
+    if (g) return 4000 + (g[1].toUpperCase() === "K" ? 0 : Number(g[1]));
     return 5000;
   };
   return rank(a) - rank(b) || a.localeCompare(b);
@@ -174,8 +199,13 @@ export function buildShelfBooksByLevel(
     params.push(seriesId);
   }
   if (level) {
-    where.push("i.level = ?");
-    params.push(level);
+    if (level === "未分级") {
+      // 没有级别字段的书（动画绘本等）→ level 为 NULL
+      where.push("i.level IS NULL");
+    } else {
+      where.push("i.level = ?");
+      params.push(level);
+    }
   }
   if (q) {
     where.push("(b.title LIKE ? OR i.level LIKE ?)");

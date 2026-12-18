@@ -61,6 +61,10 @@ test("级别排序：RAZ 按 AA→Z2，ORT 按数字", () => {
   assert.ok(compareLevel("RAZ Z", "RAZ Z1") < 0);
   assert.ok(compareLevel("RAZ Z2", "ORT 1") < 0, "RAZ 全部排在 ORT 前面");
   assert.ok(compareLevel("ORT 2", "ORT 10") < 0, "ORT 按数字而不是字典序");
+  assert.ok(compareLevel("L1", "L2") < 0, "littlefox 绘本按 L1→L9");
+  assert.ok(compareLevel("L9", "L1") > 0);
+  assert.ok(compareLevel("GK", "G1") < 0, "Wonders 的 GK 排在 G1 前面");
+  assert.ok(compareLevel("G1", "G2") < 0);
 });
 
 test("书架总览：按系列和级别统计进度", () => {
@@ -119,6 +123,53 @@ test("跨体系推荐：RAZ B 的孩子也能拿到牛津树合适的书", () =>
     const ort = r.series.find((s) => s.seriesName === "牛津树")!;
     assert.equal(ort.bestLevel, "ORT 1", "RAZ B 大致对应 ORT 1");
     assert.ok(ort.books.length > 0);
+  } finally {
+    env.close();
+  }
+});
+
+test("书架类目：kind 分组排序 + 未分级（level=NULL）的书查得到 + 推荐只推分级读物", () => {
+  const env = makeEnv();
+  try {
+    const child = ensureChild(env.db).id;
+    seed(env.db, child);
+    env.db.prepare("INSERT INTO series (id, name, kind) VALUES ('s_pb','littlefox 绘本','动画绘本')").run();
+    env.db.prepare("INSERT INTO series (id, name, kind) VALUES ('s_wb','Wonders Big Book 绘本','教材')").run();
+    const insItem = env.db.prepare(
+      "INSERT INTO items (id, series_id, title, seq, kind, level) VALUES (?, ?, ?, ?, 'book', ?)"
+    );
+    const insBook = env.db.prepare(
+      "INSERT INTO books (id, child_id, title, level, item_id, target_reads) VALUES (?, ?, ?, ?, ?, 3)"
+    );
+    insItem.run("p1", "s_pb", "ABC Book Letter Aa", 1, "L1");
+    insBook.run("bk_p1", child, "ABC Book Letter Aa", "L1", "p1");
+    insItem.run("p2", "s_pb", "下雪天", 2, null);
+    insBook.run("bk_p2", child, "下雪天", null, "p2");
+    insItem.run("w1", "s_wb", "BigBook G1 1 1", 1, "G1");
+    insBook.run("bk_w1", child, "BigBook G1 1 1", "G1", "w1");
+
+    const s = buildShelfSummary(env.db, child);
+    assert.deepEqual(
+      s.series.map((x) => x.kind),
+      ["分级读物", "分级读物", "动画绘本", "教材"],
+      "类目顺序：分级读物 → 动画绘本 → 教材"
+    );
+    const pb = s.series.find((x) => x.id === "s_pb")!;
+    assert.equal(pb.kind, "动画绘本");
+    assert.deepEqual(pb.levels.map((l) => l.level), ["L1", "未分级"], "有级别的排前面");
+    assert.equal(pb.total, 2);
+
+    // 未分级 = items.level IS NULL → 用 "未分级" 也能查到
+    const none = buildShelfBooksByLevel(env.db, child, "s_pb", "未分级");
+    assert.equal(none.total, 1);
+    assert.equal(none.books[0].title, "下雪天");
+    const l1 = buildShelfBooksByLevel(env.db, child, "s_pb", "L1");
+    assert.equal(l1.total, 1);
+
+    // 推荐只从「分级读物」里挑（动画绘本/教材不参与按级别推荐）
+    const r = buildRecommendations(env.db, child, "B");
+    assert.equal(r.series.length, 2);
+    assert.ok(r.series.every((x) => x.seriesName !== "littlefox 绘本" && x.seriesName !== "Wonders Big Book 绘本"));
   } finally {
     env.close();
   }
