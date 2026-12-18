@@ -3,7 +3,7 @@ import { api } from "../api.ts";
 import type { ChildRow } from "../api.ts";
 
 const AVATARS = ["🐰", "🐻", "🦊", "🐼", "🐨", "🦁", "🐯", "🐸", "🐥", "🦄"];
-const LEVELS = ["aa", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"];
+const LEVELS = ["AA", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"];
 
 export default function SettingsView() {
   const [child, setChild] = useState<ChildRow | null>(null);
@@ -21,6 +21,16 @@ export default function SettingsView() {
   const [nasPath, setNasPath] = useState("/");
   const [nasMsg, setNasMsg] = useState<string | null>(null);
   const [nasBusy, setNasBusy] = useState(false);
+
+  // 手机 / 平板访问入口
+  const [net, setNet] = useState<{ port: number; urls: string[]; qr: string | null } | null>(null);
+
+  useEffect(() => {
+    api
+      .network()
+      .then(setNet)
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     api
@@ -191,6 +201,39 @@ export default function SettingsView() {
           </button>
           {child && <span className="saved-hint">当前：{child.name} · RAZ {child.level}</span>}
         </div>
+      </section>
+
+      <section className="vault-block">
+        <h2 className="sec-title">手机 / 平板访问</h2>
+
+        {!net && <p className="saved-hint">读取中…</p>}
+
+        {net && net.urls.length === 0 && (
+          <p className="saved-hint" style={{ marginTop: -4 }}>
+            没检测到局域网地址 —— 先让这台电脑连上 Wi-Fi（手机 / 平板要和它在同一个网络）。
+          </p>
+        )}
+
+        {net && net.urls.length > 0 && (
+          <div className="lan-box">
+            <div style={{ minWidth: 0 }}>
+              <p className="saved-hint" style={{ marginTop: -4 }}>
+                手机、平板连上<b>同一个 Wi-Fi</b>，浏览器打开下面任一地址（或直接扫右边的码）：
+              </p>
+              {net.urls.map((u) => (
+                <div key={u} className="lan-url">
+                  <code>{u}</code>
+                </div>
+              ))}
+              <p className="saved-hint">
+                打开后可以在浏览器菜单里「添加到主屏幕」，以后一点就开。
+                <br />
+                打不开的话：确认手机没连到别的 Wi-Fi / 热点；电脑防火墙要允许 Node.js。
+              </p>
+            </div>
+            {net.qr && <img className="lan-qr" src={net.qr} alt="手机访问二维码" />}
+          </div>
+        )}
       </section>
 
       <section className="vault-block">

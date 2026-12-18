@@ -193,8 +193,11 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
   function togglePlay() {
     const el = audioRef.current;
     if (!el) return;
-    if (el.paused) void el.play();
-    else el.pause();
+    if (el.paused) {
+      // play() 返回 Promise：被浏览器拦（没有用户手势 / 解码出错）要吞掉，
+      // 不然 unhandled rejection 会触发全局错误页「页面启动失败」
+      el.play().catch(() => setPlaying(false));
+    } else el.pause();
   }
 
   async function onEnded() {

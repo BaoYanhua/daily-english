@@ -1044,9 +1044,13 @@ iframe.pdf {
 @media (max-width: 880px) {
   .shell {
     flex-direction: column;
+    /* 竖排后要拉伸到屏宽，否则 sidebar 会被菜单内容的宽度撑开（手机横向滚动条） */
+    align-items: stretch;
   }
   .sidebar {
     width: auto;
+    max-width: 100%;
+    min-width: 0;
     flex: none;
     height: auto;
     position: static;
@@ -1060,7 +1064,11 @@ iframe.pdf {
   }
   .menu {
     flex-direction: row;
+    flex-wrap: wrap;
     overflow-x: auto;
+    min-width: 0;
+    max-width: 100%;
+    row-gap: 4px;
     padding-bottom: 4px;
   }
   .menu button {
@@ -1490,6 +1498,9 @@ iframe.pdf {
 @media (max-width: 880px) {
   .menu-group {
     flex-direction: row;
+    flex-wrap: wrap;
+    max-width: 100%;
+    min-width: 0;
     margin-bottom: 0;
   }
   .menu-group-label {
@@ -3425,3 +3436,39 @@ iframe.pdf {
   font-size: 15px;
 }
 .anim-ep-book:hover { background: #fff3d6; }
+
+/* ---------- 设置 · 手机 / 平板访问 ---------- */
+
+.lan-box {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.lan-url { margin: 8px 0; }
+.lan-url code {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  background: #eef4ff;
+  border: 1px solid #c9dbff;
+  color: #1f3f9e;
+  border-radius: 10px;
+  padding: 6px 12px;
+  display: inline-block;
+  user-select: all;
+}
+.lan-qr {
+  width: 168px;
+  height: 168px;
+  border: 1px solid #dbe2ee;
+  border-radius: 12px;
+  background: #fff;
+  padding: 6px;
+  flex: none;
+}
+@media (max-width: 520px) {
+  .lan-qr { width: 140px; height: 140px; }
+  .lan-url code { font-size: 17px; }
+}

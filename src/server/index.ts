@@ -4,11 +4,14 @@ import { openDb } from "./db.ts";
 import { createApp } from "./app.ts";
 import { loadNasConfig } from "./webdav.ts";
 import { backupDatabase } from "./backup.ts";
+import { lanUrls } from "./network.ts";
 
 const here = import.meta.dirname;
 const root = path.resolve(here, "../..");
 
 const PORT = Number(process.env.PORT ?? 8080);
+/** 监听的网卡：默认 0.0.0.0 → 同一 Wi-Fi 下的手机 / 平板也能访问 */
+const HOST = process.env.HOST ?? "0.0.0.0";
 const DATA_DIR = process.env.DATA_DIR ?? path.join(root, "data");
 const WEB_DIST = process.env.WEB_DIST ?? path.join(root, "dist");
 const PASSWORD = process.env.APP_PASSWORD ?? null;
@@ -60,13 +63,20 @@ try {
 
 const webDist = fs.existsSync(path.join(WEB_DIST, "index.html")) ? WEB_DIST : null;
 
-const server = createApp({ db, mediaRoot: MEDIA_ROOT, dataDir: DATA_DIR, webDist, password: PASSWORD, nas: nas.config });
+const server = createApp({ db, mediaRoot: MEDIA_ROOT, dataDir: DATA_DIR, webDist, password: PASSWORD, nas: nas.config, port: PORT });
 
-server.listen(PORT, () => {
+server.listen(PORT, HOST, () => {
   console.log("");
   console.log("  英语学习中心 v2");
   console.log("  ─────────────────────────────────");
-  console.log("  服务    http://127.0.0.1:" + PORT + "/");
+  console.log("  本机    http://127.0.0.1:" + PORT + "/");
+  const lan = lanUrls(PORT);
+  if (lan.length) {
+    for (const u of lan) console.log("  手机/平板 " + u + "/   ← 同一 Wi-Fi 下打开（平板、手机都行）");
+  } else {
+    console.log("  手机/平板 未检测到局域网地址（先连上 Wi-Fi）");
+  }
+  console.log("  监听    " + HOST + ":" + PORT);
   console.log("  数据    " + DATA_DIR);
   console.log("  素材    " + MEDIA_ROOT);
   console.log("  前端    " + (webDist ? webDist : "未构建（先跑 npm run build）"));

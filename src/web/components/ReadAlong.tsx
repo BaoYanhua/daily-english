@@ -79,7 +79,8 @@ export default function ReadAlong({
     if (!el) return;
     if (el.paused) {
       el.playbackRate = slow ? 0.75 : 1;
-      void el.play();
+      // 被浏览器拦截 / 解码失败时不要抛 unhandled rejection
+      el.play().catch(() => undefined);
     } else {
       el.pause();
     }

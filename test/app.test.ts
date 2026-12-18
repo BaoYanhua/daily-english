@@ -355,3 +355,17 @@ test("密码保护：无口令 401、错口令 401、对口令 200", async () =>
     { password: "s3cret" }
   );
 });
+
+test("API：/api/network 返回手机/平板访问入口（局域网地址 + 二维码）", async () => {
+  await withApp(async ({ base }) => {
+    const r = await fetch(base + "/api/network");
+    assert.equal(r.status, 200);
+    const d = (await r.json()) as { port: number; urls: string[]; qr: string | null };
+    assert.equal(typeof d.port, "number");
+    assert.ok(Array.isArray(d.urls), "urls 应为数组");
+    for (const u of d.urls) assert.match(u, /^http:\/\/\d+\.\d+\.\d+\.\d+:\d+$/, "应是 http://<局域网IP>:<端口>");
+    if (d.urls.length > 0) {
+      assert.ok(d.qr && d.qr.startsWith("data:image/png;base64,"), "有局域网地址时应返回二维码 dataURL");
+    }
+  });
+});

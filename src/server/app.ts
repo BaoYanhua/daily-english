@@ -2,7 +2,13 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
 import type { DatabaseSync } from "node:sqlite";
+import { lanUrls } from "./network.ts";
+
+// qrcode 是 CJS 包 → 用 createRequire 引入（tsconfig 没开 esModuleInterop）
+const require = createRequire(import.meta.url);
+const QRCode = require("qrcode") as { toDataURL(text: string, opts?: Record<string, unknown>): Promise<string> };
 import { resolveAssetPath, streamFile } from "./media.ts";
 import { mimeOf, joinInsideRoot } from "../shared/paths.ts";
 import { ensureChild, listChildren } from "./children.ts";
@@ -79,6 +85,8 @@ export interface AppOptions {
   password?: string | null;
   /** 极空间 WebDAV 配置（data/nas.json） */
   nas?: NasConfig | null;
+  /** 服务端口（算手机/平板访问地址用） */
+  port?: number;
 }
 
 function sendJson(res: http.ServerResponse, status: number, body: unknown): void {
@@ -242,7 +250,7 @@ function buildWeekProgress(
 }
 
 export function createApp(opts: AppOptions): http.Server {
-  const { db, mediaRoot, dataDir, webDist, password, nas } = opts;
+  const { db, mediaRoot, dataDir, webDist, password, nas, port } = opts;
 
   return http.createServer(async (req, res) => {
     try {
@@ -259,6 +267,21 @@ export function createApp(opts: AppOptions): http.Server {
 
       if (p === "/api/health") {
         return sendJson(res, 200, { ok: true, time: new Date().toISOString() });
+      }
+
+      // 手机 / 平板访问入口：本机局域网地址 + 二维码
+      if (p === "/api/network" && method === "GET") {
+        const pnum = port ?? (Number((req.headers.host ?? "").split(":")[1]) || 8080);
+        const urls = lanUrls(pnum);
+        let qr: string | null = null;
+        if (urls[0]) {
+          try {
+            qr = await QRCode.toDataURL(urls[0], { width: 240, margin: 1, errorCorrectionLevel: "M" });
+          } catch {
+            qr = null;
+          }
+        }
+        return sendJson(res, 200, { port: pnum, urls, qr });
       }
 
       if (p === "/api/bootstrap" && method === "GET") {

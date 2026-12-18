@@ -711,6 +711,9 @@ export const api = {
       { path }
     ),
 
+  /* 手机/平板访问入口（局域网地址 + 二维码） */
+  network: () => req<{ port: number; urls: string[]; qr: string | null }>("/api/network"),
+
   /* 定级测评 / 能力画像 */
   placementItems: () =>
     req<{
