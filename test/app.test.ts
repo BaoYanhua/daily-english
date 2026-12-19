@@ -8,6 +8,7 @@ import type { AddressInfo } from "node:net";
 import type { DatabaseSync } from "node:sqlite";
 import { openDb } from "../src/server/db.ts";
 import { createApp, type AppOptions } from "../src/server/app.ts";
+import { candidateHosts, probeTcp } from "../src/server/nasDiscovery.ts";
 
 interface Env {
   root: string;
@@ -368,4 +369,18 @@ test("API：/api/network 返回手机/平板访问入口（局域网地址 + 二
       assert.ok(d.qr && d.qr.startsWith("data:image/png;base64,"), "有局域网地址时应返回二维码 dataURL");
     }
   });
+});
+
+
+test("NAS 自动找回：candidateHosts 是局域网 IPv4、probeTcp 能探端口、未配置时 rediscover 返回 400", async () => {
+  await withApp(async ({ base }) => {
+    const u = new URL(base);
+    assert.equal(await probeTcp(u.hostname, Number(u.port), 800), true, "刚起的测试服务器端口应能探到");
+    assert.equal(await probeTcp("127.0.0.1", 1, 400), false, "没人监听的端口应是 false");
+    const r = await fetch(base + "/api/nas/rediscover", { method: "POST" });
+    assert.equal(r.status, 400, "没配 nas.json → 400");
+  });
+  const hosts = candidateHosts();
+  assert.ok(Array.isArray(hosts), "candidateHosts 返回数组");
+  for (const h of hosts.slice(0, 8)) assert.match(h, /^(\d{1,3}\.){3}\d{1,3}$/, "应是 IPv4 地址: " + h);
 });

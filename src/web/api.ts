@@ -710,6 +710,9 @@ export const api = {
       "/api/nas/test",
       { path }
     ),
+  /** NAS 换了 IP（DHCP）时扫局域网重新找 */
+  nasRediscover: () =>
+    postJson<{ ok: boolean; url?: string; changed?: boolean; error?: string }>("/api/nas/rediscover", {}),
 
   /* 手机/平板访问入口（局域网地址 + 二维码） */
   network: () => req<{ port: number; urls: string[]; qr: string | null }>("/api/network"),

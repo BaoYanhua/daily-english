@@ -95,6 +95,25 @@ export default function SettingsView() {
     }
   }
 
+  /** NAS 换了 IP（DHCP）时：扫局域网重新找，找到会写回 nas.json 并立刻生效 */
+  async function rediscoverNas() {
+    setNasBusy(true);
+    setNasMsg(null);
+    try {
+      const r = await api.nasRediscover();
+      if (r.ok && r.url) {
+        setNasMsg("找到 NAS：" + r.url + (r.changed ? "（地址变了，已写回 data/nas.json 并立刻生效）" : "（地址没变）"));
+        setNas(await api.nasStatus());
+      } else {
+        setNasMsg("没找到：" + (r.error ?? "未知"));
+      }
+    } catch (e) {
+      setNasMsg("失败：" + (e as Error).message);
+    } finally {
+      setNasBusy(false);
+    }
+  }
+
   async function exportBackup() {
     try {
       const data = await (await fetch("/api/export", { headers: { "x-app-password": localStorage.getItem("els.password") ?? "" } })).json();
@@ -285,6 +304,12 @@ export default function SettingsView() {
             <p className="saved-hint" style={{ marginTop: -4 }}>
               已连接 <b>{nas.url}</b>（账号 {nas.username}）
             </p>
+            <div className="row" style={{ marginBottom: 8 }}>
+              <button className="btn" disabled={nasBusy} onClick={() => void rediscoverNas()}>
+                🔄 NAS 换了 IP？重新找一下
+              </button>
+              <span className="saved-hint">会在局域网里扫 5005 端口、用 nas.json 里的账号确认，找到就写回 nas.json 并立刻生效</span>
+            </div>
             <div className="row">
               <input
                 className="search"

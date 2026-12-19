@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import type { DatabaseSync } from "node:sqlite";
 import { lanUrls } from "./network.ts";
+import { rediscoverNas } from "./nasDiscovery.ts";
 
 // qrcode 是 CJS 包 → 用 createRequire 引入（tsconfig 没开 esModuleInterop）
 const require = createRequire(import.meta.url);
@@ -161,35 +162,68 @@ function serveStatic(
  * 把极空间上的文件流式转发给浏览器，支持 Range（视频可拖动）。
  * 放在顶层而不是 createApp 内部：多处路由要用，避免声明顺序问题。
  */
-async function proxyFromNas(
+/** 把 NAS 上的文件流式转发给浏览器（支持 Range） */
+async function pipeNasToRes(
   req: http.IncomingMessage,
   res: http.ServerResponse,
   cfg: NasConfig,
   remotePath: string,
   mime: string
 ): Promise<void> {
+  const client = new WebDavClient(cfg);
+  const upstream = await client.get(remotePath, String(req.headers.range ?? "") || undefined);
+  const headers: Record<string, string> = {
+    "Content-Type": mime,
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "private, max-age=3600",
+  };
+  for (const h of ["content-length", "content-range", "last-modified", "etag"]) {
+    const v = upstream.headers[h];
+    if (v) headers[h] = String(v);
+  }
+  res.writeHead(upstream.statusCode ?? 200, headers);
+  if (req.method === "HEAD") {
+    upstream.resume();
+    res.end();
+    return;
+  }
+  upstream.pipe(res);
+  upstream.on("error", () => res.destroy());
+}
+
+/** 读 NAS 失败是不是「地址连不上」这一类（NAS 换了 IP）→ 可以自动找回重试 */
+function isNasConnectError(msg: string): boolean {
+  return /TIMEOUT|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|ECONNRESET|ETIMEDOUT|EADDRNOTAVAIL|EPIPE/i.test(msg);
+}
+
+async function proxyFromNas(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  cfg: NasConfig,
+  remotePath: string,
+  mime: string,
+  dataDir = ""
+): Promise<void> {
   try {
-    const client = new WebDavClient(cfg);
-    const upstream = await client.get(remotePath, String(req.headers.range ?? "") || undefined);
-    const headers: Record<string, string> = {
-      "Content-Type": mime,
-      "Accept-Ranges": "bytes",
-      "Cache-Control": "private, max-age=3600",
-    };
-    for (const h of ["content-length", "content-range", "last-modified", "etag"]) {
-      const v = upstream.headers[h];
-      if (v) headers[h] = String(v);
-    }
-    res.writeHead(upstream.statusCode ?? 200, headers);
-    if (req.method === "HEAD") {
-      upstream.resume();
-      res.end();
-      return;
-    }
-    upstream.pipe(res);
-    upstream.on("error", () => res.destroy());
+    await pipeNasToRes(req, res, cfg, remotePath, mime);
   } catch (e) {
-    sendJson(res, 502, { error: "从极空间读取失败：" + (e as Error).message });
+    const msg = (e as Error).message || "";
+    // NAS 的局域网 IP 变了（DHCP）→ 自动扫局域网找回，写回 nas.json 后再试一次
+    if (dataDir && isNasConnectError(msg)) {
+      const found = await rediscoverNas(cfg, dataDir);
+      if (found) {
+        try {
+          await pipeNasToRes(req, res, cfg, remotePath, mime);
+          return;
+        } catch (e2) {
+          if (!res.headersSent) return sendJson(res, 502, { error: "从极空间读取失败：" + (e2 as Error).message });
+          res.destroy();
+          return;
+        }
+      }
+    }
+    if (!res.headersSent) sendJson(res, 502, { error: "从极空间读取失败：" + msg });
+    else res.destroy();
   }
 }
 
@@ -513,7 +547,7 @@ export function createApp(opts: AppOptions): http.Server {
 
         // NAS 远程文件：透传 Range，边下边发
         if (!nas) return sendJson(res, 503, { error: "NAS 未配置" });
-        return proxyFromNas(req, res, nas, file.remotePath, mimeOf(file.name));
+        return proxyFromNas(req, res, nas, file.remotePath, mimeOf(file.name), dataDir);
       }
 
       /* ---------------- 分级书架（按系列/级别） ---------------- */
@@ -985,6 +1019,20 @@ export function createApp(opts: AppOptions): http.Server {
         }
       }
 
+      // 手动触发：NAS 换了 IP 时扫局域网重新找（找到会写回 data/nas.json，并立刻生效）
+      if (p === "/api/nas/rediscover" && method === "POST") {
+        if (!nas) return sendJson(res, 400, { error: "没有配置 data/nas.json" });
+        const before = nas.url;
+        const url = await rediscoverNas(nas, dataDir);
+        if (!url) {
+          return sendJson(res, 200, {
+            ok: false,
+            error: "局域网里没找到 NAS —— 确认 NAS 开着、这台电脑和它在同一个 Wi-Fi",
+          });
+        }
+        return sendJson(res, 200, { ok: true, url, changed: url !== before });
+      }
+
       /* ---------------- 今日任务台 ---------------- */
 
       if (p === "/api/today" && method === "GET") {
@@ -1222,7 +1270,7 @@ export function createApp(opts: AppOptions): http.Server {
         // 远程载体（极空间）：不下载，直接流式代理
         if (row.source === "webdav") {
           if (!nas) return sendJson(res, 503, { error: "NAS 未配置" });
-          return proxyFromNas(req, res, nas, row.rel_path, row.mime || mimeOf(row.rel_path));
+        return proxyFromNas(req, res, nas, row.rel_path, row.mime || mimeOf(row.rel_path), dataDir);
         }
 
         const abs = resolveAssetPath(mediaRoot, row.rel_path);

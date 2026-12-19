@@ -5,6 +5,7 @@ import { createApp } from "./app.ts";
 import { loadNasConfig } from "./webdav.ts";
 import { backupDatabase } from "./backup.ts";
 import { lanUrls } from "./network.ts";
+import { probeTcp, rediscoverNas } from "./nasDiscovery.ts";
 
 const here = import.meta.dirname;
 const root = path.resolve(here, "../..");
@@ -53,6 +54,21 @@ const MEDIA_ROOT = resolveMediaRoot();
 
 const nas = loadNasConfig(DATA_DIR);
 
+// NAS 走 DHCP 会换 IP（一天变过 4 次）→ 启动先探一下；连不上就扫局域网找回，并把新地址写回 data/nas.json
+if (nas.config) {
+  try {
+    const u = new URL(nas.config.url);
+    const port = Number(u.port || (u.protocol === "https:" ? 443 : 80));
+    if (!(await probeTcp(u.hostname, port, 1500))) {
+      console.log("  NAS 地址 " + nas.config.url + " 连不上 → 正在局域网里找…");
+      const found = await rediscoverNas(nas.config, DATA_DIR);
+      console.log(found ? "  找到 NAS 新地址: " + found + "（已写回 data/nas.json）" : "  没找到 NAS：确认它开着、和这台电脑在同一个 Wi-Fi");
+    }
+  } catch {
+    /* url 格式有问题的话，后面用的时候再报 */
+  }
+}
+
 // 每天启动时给数据库做个快照（保留最近 7 份）
 try {
   const b = backupDatabase(db, DATA_DIR);
@@ -84,6 +100,28 @@ server.listen(PORT, HOST, () => {
   console.log("  极空间  " + (nas.config ? nas.config.url + "（已配置）" : nas.error ?? "未配置"));
   console.log("");
 });
+
+// 定时健康检查：NAS 掉线（又换 IP 了）→ 自动扫局域网找回，不用管
+if (nas.config) {
+  let checking = false;
+  const timer = setInterval(async () => {
+    if (checking || !nas.config) return;
+    checking = true;
+    try {
+      const u = new URL(nas.config.url);
+      const port = Number(u.port || (u.protocol === "https:" ? 443 : 80));
+      if (await probeTcp(u.hostname, port, 1200)) return;
+      const before = nas.config.url;
+      const found = await rediscoverNas(nas.config, DATA_DIR);
+      if (found) console.log("  [NAS] 地址变了，已自动找回：" + before + " → " + found);
+    } catch {
+      /* ignore */
+    } finally {
+      checking = false;
+    }
+  }, 60_000);
+  timer.unref();
+}
 
 function shutdown(): void {
   server.close(() => {
