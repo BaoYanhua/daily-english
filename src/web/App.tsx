@@ -120,9 +120,9 @@ export default function App() {
       return next;
     });
   }, []);
-  /** 放大读：书页充满窗口时临时把侧栏藏起来（退出后恢复原来的侧栏开关） */
-  const [zenMode, setZenMode] = useState(false);
-  const showSidebar = sidebarOpen && !zenMode;
+  /** 满屏阅读：打开书页时自动进入（隐藏侧栏、内容区无边距）；离开书页恢复原来的侧栏开关 */
+  const [readingMode, setReadingMode] = useState(false);
+  const showSidebar = sidebarOpen && !readingMode;
 
   const setView = useCallback((v: View) => {
     setViewState(v);
@@ -291,13 +291,13 @@ export default function App() {
       </aside>
       )}
 
-      {!showSidebar && !zenMode && (
+      {!showSidebar && !readingMode && (
         <button className="sidebar-reopen" onClick={toggleSidebar} title="展开左侧菜单" aria-label="展开左侧菜单">
           ☰ 菜单
         </button>
       )}
 
-      <main className={"content" + (showSidebar ? "" : " content-wide") + (zenMode ? " content-zen" : "")}>
+      <main className={"content" + (showSidebar ? "" : " content-wide") + (readingMode ? " content-reading" : "")}>
           <ErrorBoundary onReset={backToToday}>
         {view.t === "tab" && view.tab === "today" && (
           <HomeView
@@ -368,7 +368,7 @@ export default function App() {
             itemId={view.itemId}
             onBack={backToToday}
             onOpenItem={(id) => setView({ t: "item", itemId: id })}
-            onZenChange={setZenMode}
+            onReadingModeChange={setReadingMode}
           />
         )}
 

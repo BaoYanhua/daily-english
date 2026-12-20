@@ -3526,71 +3526,113 @@ iframe.pdf {
   max-width: none;
   padding-top: 62px;
 }
-.content-zen {
+
+/* 满屏阅读（BookView 默认布局）：内容区零边距，把整块屏幕交给书页 */
+.content-reading {
   max-width: none;
-  padding: 8px 12px 10px;
+  padding: 0;
 }
 
-/* ---------- 放大读：只留细控制栏，书页尽量占满窗口 ---------- */
+/* ---------- 满屏阅读：一条控制栏 + 书页按屏幕尺寸自适应铺满 ---------- */
 
-.bookview.zen {
+.bookview.full {
+  height: 100dvh;
+  min-height: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+  padding: 8px 12px 10px;
+  overflow: hidden;
 }
-.zen-bar {
+.full-bar {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
-  min-height: 38px;
+  row-gap: 6px;
+  min-height: 34px;
 }
-.zen-bar .spacer {
-  flex: 1;
+.full-bar .spacer { flex: 1; }
+.full-title { margin: 0; font-size: 17px; letter-spacing: 0.2px; }
+.full-page { font-size: 13px; color: #6b768d; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.full-steps { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.full-step {
+  border: 1px solid #dbe4f6;
+  background: #fff;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  color: #5a6377;
+  cursor: pointer;
+  white-space: nowrap;
 }
-.zen-title {
-  margin: 0;
-  font-size: 16px;
-}
-.zen-page {
-  font-size: 13px;
-  color: #6b768d;
-  font-variant-numeric: tabular-nums;
-}
+.full-step.done { background: #eafaf0; border-color: #c9ecd8; color: #14743f; }
+.full-tabs { display: inline-flex; gap: 2px; background: #eef2f9; border-radius: 999px; padding: 2px; }
+.full-tabs .book-tab { padding: 5px 11px; font-size: 13px; border-radius: 999px; }
+.full-tabs .book-tab.on { background: #2f6aff; color: #fff; font-weight: 650; }
+.full-bar .btn { padding: 6px 12px; font-size: 13px; }
 
-.bookview.zen > .book-head,
-.bookview.zen > .step-strip,
-.bookview.zen > .review-strip,
-.bookview.zen > .book-tabs,
-.bookview.zen > .next-bar,
-.bookview.zen .picture-foot,
-.bookview.zen .listen-side {
+.bookview.full > .book-head,
+.bookview.full > .step-strip,
+.bookview.full > .review-strip,
+.bookview.full > .book-tabs,
+.bookview.full > .next-bar,
+.bookview.full .picture-foot,
+.bookview.full .listen-side {
   display: none;
 }
 
-.bookview.zen .picture-stage,
-.bookview.zen .listen-page {
-  padding: 4px 6px;
+/* 图片区：flex 撑满剩余高度 —— 不写死 px / vh，换分辨率自动跟着变 */
+.bookview.full .picture-body,
+.bookview.full .listen-body {
+  flex: 1 1 auto;
   min-height: 0;
-  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
 }
-.bookview.zen .page-box {
-  height: calc(100vh - 104px);
+.bookview.full .picture-stage,
+.bookview.full .listen-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: stretch;
+  padding: 4px 8px;
+  border-radius: 14px;
 }
-.bookview.zen .page-img {
-  border-radius: 6px;
+.bookview.full .page-box {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
 }
-.bookview.zen .page-turn {
+.bookview.full .page-img {
+  border-radius: 8px;
+  max-width: 100%;
+  max-height: 100%;
+}
+.bookview.full .page-turn {
+  align-self: center;
   height: 120px;
   width: 52px;
   font-size: 40px;
+  flex: none;
 }
+
 @media (max-width: 880px) {
-  /* 手机上箭头别放大：屏幕窄，箭头占的宽度直接挤掉书页 */
-  .bookview.zen .page-turn {
+  .bookview.full {
+    padding: 6px 8px 8px;
+    gap: 6px;
+  }
+  .bookview.full .page-turn {
     height: 64px;
     width: 34px;
     font-size: 26px;
   }
-}
-.bookview.zen .listen-body {
-  grid-template-columns: minmax(0, 1fr);
+  .full-title { font-size: 15px; }
+  .full-bar { gap: 6px; row-gap: 5px; }
+  .full-bar .btn { padding: 5px 10px; font-size: 12px; }
+  .full-step { font-size: 11px; padding: 2px 8px; }
+  .full-tabs .book-tab { padding: 4px 9px; font-size: 12px; }
 }

@@ -10,8 +10,8 @@ interface Props {
   onOpenItem?: (itemId: string) => void;
   /** 步骤变化后通知外面刷新今日任务 */
   onChanged?: () => void;
-  /** 放大读：打开时把左边的菜单收起来，退出时恢复 */
-  onZenChange?: (on: boolean) => void;
+  /** 满屏阅读：打开时把左边的菜单收起来，退出时恢复 */
+  onReadingModeChange?: (on: boolean) => void;
 }
 
 type Tab = "listen" | "picture";
@@ -32,13 +32,40 @@ interface StepState {
  *
  * 两步：听一遍 → 看图读一遍。全部做完「读一本书」任务自动完成。
  */
-export default function BookView({ itemId, onBack, onOpenItem, onChanged, onZenChange }: Props) {
+export default function BookView({ itemId, onBack, onOpenItem, onChanged, onReadingModeChange }: Props) {
   const [detail, setDetail] = useState<ItemDetail | null>(null);
   const [pack, setPack] = useState<BookPack | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("listen");
-  /** 放大读：书页放到最大（侧栏 / 标题 / 页脚都收起来） */
-  const [zen, setZen] = useState(false);
+  /**
+   * 满屏阅读（默认）：上面只留一条控制栏，书页按屏幕尺寸自适应铺满；
+   * 关掉 = 普通布局（显示步骤条 / 页脚 / 下一篇 + 左侧菜单）。选择记在 localStorage。
+   */
+  const [full, setFull] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("bookFull") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const setFullMode = (on: boolean) => {
+    setFull(on);
+    try {
+      localStorage.setItem("bookFull", on ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
+  };
+  /** 书页渲染长边：按屏幕分辨率 / 实际显示尺寸自适应（CSS 像素 × devicePixelRatio） */
+  const [renderLong, setRenderLong] = useState<number>(() => {
+    try {
+      const dpr = window.devicePixelRatio || 1;
+      return Math.max(1000, Math.min(2600, Math.round(window.innerHeight * dpr * 0.95)));
+    } catch {
+      return 1400;
+    }
+  });
+  const pageBoxRef = useRef<HTMLDivElement | null>(null);
   const [pageNo, setPageNo] = useState<number>(1);
   const [pageImg, setPageImg] = useState<string | null>(null);
   const [pageLoading, setPageLoading] = useState(false);
@@ -53,13 +80,13 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged, onZenC
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  // 放大读 → 告诉外面把侧栏收起来；退出 / 离开这一页 → 恢复
+  // 满屏阅读 → 告诉外面把侧栏收起来；普通布局 / 离开这一页 → 恢复
   useEffect(() => {
-    onZenChange?.(zen);
-  }, [zen, onZenChange]);
+    onReadingModeChange?.(full);
+  }, [full, onReadingModeChange]);
   useEffect(() => {
-    return () => onZenChange?.(false);
-  }, [onZenChange]);
+    return () => onReadingModeChange?.(false);
+  }, [onReadingModeChange]);
 
   /* ---------- 载入 ---------- */
   useEffect(() => {
@@ -116,6 +143,30 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged, onZenC
   /** 普通 PDF 绘本：没有 book_pages 布局数据 → 整页渲染着看 */
   const genericPdf = !!pack && pack.pages.length === 0 && !!pdfAssetId;
 
+  /* ---------- 书页渲染分辨率：跟着屏幕 / 实际显示尺寸走（大屏不糊，小屏不浪费） ---------- */
+  useEffect(() => {
+    const box = pageBoxRef.current;
+    if (!box) return;
+    const calc = () => {
+      // 以「书页实际显示的尺寸」为准（没有图时先不算，等它出来）
+      const img = box.querySelector("img.page-img") as HTMLImageElement | null;
+      if (!img) return;
+      const r = img.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const want = Math.round(Math.max(r.width, r.height, 300) * dpr * 1.03);
+      const next = Math.max(1000, Math.min(2600, want));
+      setRenderLong((v) => (Math.abs(v - next) > 80 ? next : v));
+    };
+    calc();
+    const ro = new ResizeObserver(calc);
+    ro.observe(box);
+    window.addEventListener("resize", calc);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", calc);
+    };
+  }, [full, tab, genericPdf, pack, pageImg]);
+
   /* ---------- 渲染当前书页 ---------- */
   useEffect(() => {
     if (!pdfAssetId || !pack || genericPdf) return;
@@ -126,7 +177,7 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged, onZenC
     }
     let alive = true;
     setPageLoading(true);
-    renderBookPage(mediaUrl(pdfAssetId), box, 1400)
+    renderBookPage(mediaUrl(pdfAssetId), box, renderLong)
       .then((url) => {
         if (!alive) return;
         setPageImg(url);
@@ -140,7 +191,7 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged, onZenC
     return () => {
       alive = false;
     };
-  }, [pdfAssetId, pack, pageNo, genericPdf]);
+  }, [pdfAssetId, pack, pageNo, genericPdf, renderLong]);
 
   /* ---------- 普通 PDF 绘本：页数 + 整页渲染 ---------- */
   useEffect(() => {
@@ -158,7 +209,7 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged, onZenC
     if (!genericPdf || !pdfAssetId) return;
     let alive = true;
     setPageLoading(true);
-    renderPdfPage(mediaUrl(pdfAssetId), pageNo)
+    renderPdfPage(mediaUrl(pdfAssetId), pageNo, renderLong)
       .then((url) => {
         if (!alive) return;
         setPageImg(url);
@@ -172,7 +223,7 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged, onZenC
     return () => {
       alive = false;
     };
-  }, [genericPdf, pdfAssetId, pageNo]);
+  }, [genericPdf, pdfAssetId, pageNo, renderLong]);
 
   /* ---------- 翻页 ---------- */
   const pageList = useMemo(() => pack?.pages ?? [], [pack]);
@@ -261,19 +312,55 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged, onZenC
   const reviewNext = isReviewBook ? reviewBooks[reviewIdx + 1] ?? null : null;
 
   return (
-    <div className={"bookview" + (zen ? " zen" : "")}>
-      {/* 放大读：只剩一条细控制栏，书页尽量占满窗口 */}
-      {zen && (
-        <div className="zen-bar">
-          <button className="btn ghost" onClick={() => setZen(false)} title="退出放大（回到普通布局）">
-            ⤡ 退出放大
+    <div className={"bookview" + (full ? " full" : "")}>
+      {/* 满屏阅读（默认）：上面一条控制栏，书页按屏幕尺寸自适应铺满 */}
+      {full && (
+        <div className="full-bar">
+          <button className="btn ghost" onClick={onBack}>
+            ← 返回
           </button>
-          <h2 className="zen-title">{title}</h2>
+          <h2 className="full-title">{title}</h2>
           <span className="pill">{level || "未分级"}</span>
-          <span className="zen-page">
+          <span className="full-page">
             第 {curPageIdx + 1} / {totalPages} 页
           </span>
+
+          {isTodayTaskBook && steps.length > 0 && (
+            <span className="full-steps">
+              {steps.map((s, i) => (
+                <button
+                  key={s.id}
+                  className={"full-step" + (s.done ? " done" : "")}
+                  onClick={() => setTab("listen")}
+                  title={s.id === "listen" ? "去听读" : "去写绘本"}
+                >
+                  {s.done ? "✓" : i + 1} {s.name}
+                </button>
+              ))}
+              {steps.every((s) => s.done) && <span className="step-all">今天的「读一本书」完成 🎉</span>}
+            </span>
+          )}
+          {isReviewBook && (
+            <span className="saved-hint">
+              📚 复习 · 第 {reviewIdx + 1} / {reviewBooks.length} 本
+            </span>
+          )}
+
           <span className="spacer" />
+
+          {!genericPdf && (
+            <div className="full-tabs">
+              {BOOK_TABS.map((t) => (
+                <button
+                  key={t.id}
+                  className={"book-tab" + (tab === t.id ? " on" : "")}
+                  onClick={() => setTab(t.id)}
+                >
+                  {t.icon} {t.label}
+                </button>
+              ))}
+            </div>
+          )}
           {tab === "listen" && audioAssetId && (
             <button className="btn primary" onClick={togglePlay}>
               {playing ? "⏸ 暂停" : "▶ 播放"}
@@ -283,6 +370,13 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged, onZenC
             ✓ 我读完了
           </button>
           {msg && <span className="saved-hint">{msg}</span>}
+          <button
+            className="btn ghost"
+            onClick={() => setFullMode(false)}
+            title="普通布局：显示步骤条、页脚、下一篇，并把左侧菜单放回来"
+          >
+            ⤡ 普通布局
+          </button>
         </div>
       )}
 
@@ -300,10 +394,10 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged, onZenC
         <span className="spacer" />
         <button
           className="btn"
-          onClick={() => setZen(true)}
-          title="收起菜单和杂项，把书页放到最大（大屏 / 投影看更爽）"
+          onClick={() => setFullMode(true)}
+          title="满屏阅读：按屏幕尺寸自适应，书页尽量大"
         >
-          ⛶ 放大读
+          ⛶ 满屏阅读
         </button>
       </div>
 
@@ -361,7 +455,7 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged, onZenC
             >
               ‹
             </button>
-            <div className="page-box">
+            <div className="page-box" ref={pageBoxRef}>
               {pageImg ? (
                 <img className="page-img" src={pageImg} alt={"第 " + pageNo + " 页"} />
               ) : (
@@ -416,7 +510,7 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged, onZenC
             >
               ‹
             </button>
-            <div className="page-box">
+            <div className="page-box" ref={pageBoxRef}>
               {pageImg ? (
                 <img className="page-img" src={pageImg} alt={"第 " + pageNo + " 页"} />
               ) : (
@@ -493,7 +587,7 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged, onZenC
             >
               ‹
             </button>
-            <div className="page-box">
+            <div className="page-box" ref={pageBoxRef}>
               {pageImg ? (
                 <img className="page-img" src={pageImg} alt={"第 " + pageNo + " 页"} />
               ) : (

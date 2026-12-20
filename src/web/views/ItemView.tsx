@@ -232,8 +232,8 @@ interface Props {
   itemId: string;
   onBack: () => void;
   onOpenItem?: (itemId: string) => void;
-  /** 书页「放大读」时通知外面把侧栏收起 / 恢复 */
-  onZenChange?: (on: boolean) => void;
+  /** 书页「满屏阅读」时通知外面把侧栏收起 / 恢复 */
+  onReadingModeChange?: (on: boolean) => void;
 }
 
 /** 资产标签：把内部 role 名翻成家长看得懂的话 */
@@ -245,7 +245,7 @@ function assetLabel(a: { role: string; rel_path: string }): string {
   return a.role;
 }
 
-export default function ItemView({ itemId, onBack, onOpenItem, onZenChange }: Props) {
+export default function ItemView({ itemId, onBack, onOpenItem, onReadingModeChange }: Props) {
   const [detail, setDetail] = useState<ItemDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
@@ -397,7 +397,14 @@ export default function ItemView({ itemId, onBack, onOpenItem, onZenChange }: Pr
     detail.assets.find((a) => a.role === "book" && a.mime === "application/pdf") ??
     detail.assets.find((a) => a.mime === "application/pdf");
   if (bookPdf) {
-    return <BookView itemId={detail.item.id} onBack={onBack} onOpenItem={onOpenItem} onZenChange={onZenChange} />;
+    return (
+      <BookView
+        itemId={detail.item.id}
+        onBack={onBack}
+        onOpenItem={onOpenItem}
+        onReadingModeChange={onReadingModeChange}
+      />
+    );
   }
 
   const current = detail.assets.find((a) => a.id === active) ?? null;
