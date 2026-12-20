@@ -10,6 +10,8 @@ interface Props {
   onOpenItem?: (itemId: string) => void;
   /** 步骤变化后通知外面刷新今日任务 */
   onChanged?: () => void;
+  /** 放大读：打开时把左边的菜单收起来，退出时恢复 */
+  onZenChange?: (on: boolean) => void;
 }
 
 type Tab = "listen" | "picture";
@@ -30,11 +32,13 @@ interface StepState {
  *
  * 两步：听一遍 → 看图读一遍。全部做完「读一本书」任务自动完成。
  */
-export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Props) {
+export default function BookView({ itemId, onBack, onOpenItem, onChanged, onZenChange }: Props) {
   const [detail, setDetail] = useState<ItemDetail | null>(null);
   const [pack, setPack] = useState<BookPack | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("listen");
+  /** 放大读：书页放到最大（侧栏 / 标题 / 页脚都收起来） */
+  const [zen, setZen] = useState(false);
   const [pageNo, setPageNo] = useState<number>(1);
   const [pageImg, setPageImg] = useState<string | null>(null);
   const [pageLoading, setPageLoading] = useState(false);
@@ -48,6 +52,14 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
   const [pdfTotal, setPdfTotal] = useState<number | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // 放大读 → 告诉外面把侧栏收起来；退出 / 离开这一页 → 恢复
+  useEffect(() => {
+    onZenChange?.(zen);
+  }, [zen, onZenChange]);
+  useEffect(() => {
+    return () => onZenChange?.(false);
+  }, [onZenChange]);
 
   /* ---------- 载入 ---------- */
   useEffect(() => {
@@ -114,7 +126,7 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
     }
     let alive = true;
     setPageLoading(true);
-    renderBookPage(mediaUrl(pdfAssetId), box)
+    renderBookPage(mediaUrl(pdfAssetId), box, 1400)
       .then((url) => {
         if (!alive) return;
         setPageImg(url);
@@ -249,7 +261,31 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
   const reviewNext = isReviewBook ? reviewBooks[reviewIdx + 1] ?? null : null;
 
   return (
-    <div className="bookview">
+    <div className={"bookview" + (zen ? " zen" : "")}>
+      {/* 放大读：只剩一条细控制栏，书页尽量占满窗口 */}
+      {zen && (
+        <div className="zen-bar">
+          <button className="btn ghost" onClick={() => setZen(false)} title="退出放大（回到普通布局）">
+            ⤡ 退出放大
+          </button>
+          <h2 className="zen-title">{title}</h2>
+          <span className="pill">{level || "未分级"}</span>
+          <span className="zen-page">
+            第 {curPageIdx + 1} / {totalPages} 页
+          </span>
+          <span className="spacer" />
+          {tab === "listen" && audioAssetId && (
+            <button className="btn primary" onClick={togglePlay}>
+              {playing ? "⏸ 暂停" : "▶ 播放"}
+            </button>
+          )}
+          <button className="btn" onClick={() => void markRead()}>
+            ✓ 我读完了
+          </button>
+          {msg && <span className="saved-hint">{msg}</span>}
+        </div>
+      )}
+
       <div className="book-head">
         <button className="btn ghost" onClick={onBack}>
           ← 返回
@@ -261,6 +297,14 @@ export default function BookView({ itemId, onBack, onOpenItem, onChanged }: Prop
             已读 {progress.play_count} 遍{progress.play_count >= 3 ? " · 已掌握" : ""}
           </span>
         ) : null}
+        <span className="spacer" />
+        <button
+          className="btn"
+          onClick={() => setZen(true)}
+          title="收起菜单和杂项，把书页放到最大（大屏 / 投影看更爽）"
+        >
+          ⛶ 放大读
+        </button>
       </div>
 
       {/* 今天这本书的步骤进度 */}

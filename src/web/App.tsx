@@ -101,6 +101,29 @@ export default function App() {
     });
   }, []);
 
+  /** 左侧菜单：可以收起来（读书 / 小屏时更宽敞）。记住选择 */
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("sidebarOpen") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const toggleSidebar = useCallback(() => {
+    setSidebarOpen((o) => {
+      const next = !o;
+      try {
+        localStorage.setItem("sidebarOpen", next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
+  /** 放大读：书页充满窗口时临时把侧栏藏起来（退出后恢复原来的侧栏开关） */
+  const [zenMode, setZenMode] = useState(false);
+  const showSidebar = sidebarOpen && !zenMode;
+
   const setView = useCallback((v: View) => {
     setViewState(v);
     const h = hashOf(v);
@@ -206,7 +229,8 @@ export default function App() {
   })).filter((g) => g.items.length > 0);
 
   return (
-    <div className="shell">
+    <div className={"shell" + (showSidebar ? "" : " no-sidebar")}>
+      {showSidebar && (
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-logo">🌱</span>
@@ -214,6 +238,14 @@ export default function App() {
             <div className="brand-name">英语学习中心</div>
             <div className="brand-sub">READING HUB</div>
           </div>
+          <button
+            className="sidebar-collapse"
+            onClick={toggleSidebar}
+            title="收起左侧菜单（读书时更宽敞）"
+            aria-label="收起左侧菜单"
+          >
+            «
+          </button>
         </div>
 
         {kid && (
@@ -257,8 +289,15 @@ export default function App() {
           {kidMode ? "👩 家长模式（看全部菜单）" : "🧒 小朋友模式（只留孩子的菜单）"}
         </button>
       </aside>
+      )}
 
-      <main className="content">
+      {!showSidebar && !zenMode && (
+        <button className="sidebar-reopen" onClick={toggleSidebar} title="展开左侧菜单" aria-label="展开左侧菜单">
+          ☰ 菜单
+        </button>
+      )}
+
+      <main className={"content" + (showSidebar ? "" : " content-wide") + (zenMode ? " content-zen" : "")}>
           <ErrorBoundary onReset={backToToday}>
         {view.t === "tab" && view.tab === "today" && (
           <HomeView
@@ -329,6 +368,7 @@ export default function App() {
             itemId={view.itemId}
             onBack={backToToday}
             onOpenItem={(id) => setView({ t: "item", itemId: id })}
+            onZenChange={setZenMode}
           />
         )}
 
