@@ -3636,3 +3636,47 @@ iframe.pdf {
   .full-step { font-size: 11px; padding: 2px 8px; }
   .full-tabs .book-tab { padding: 4px 9px; font-size: 12px; }
 }
+
+/* ============================================================
+ * 2026-12-22：恢复「✓ 标记完成」手动加星（+ 撤销）
+ * ============================================================ */
+
+.task-actions {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.task-actions .check {
+  position: static;
+}
+button.check {
+  border: 0;
+  padding: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+.task .check.mark {
+  background: #eef2f9;
+  color: #6b7a96;
+  border: 1px dashed #b9c6e0;
+  box-sizing: border-box;
+  font-size: 14px;
+}
+.task .check.mark:hover {
+  background: #e4f7ec;
+  border-color: #8fd2ad;
+  color: #14743f;
+}
+.task .check:not(.mark):hover {
+  filter: brightness(0.95);
+}
+/* 右下角最多两个小钮（✓ + →）→ 给文字让点位 */
+.task .hint {
+  padding-right: 64px;
+}
+.task .task-steps {
+  padding-right: 60px;
+}

@@ -91,6 +91,19 @@ export default function ShelfView({
   const [search, setSearch] = useState<ShelfBooksPayload | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [filter, setFilter] = useState<"all" | "unread" | "read" | "due" | "mastered">("all");
+  /** 刚点过「升到下一级」→ 隐藏升级提示 & 显示回执 */
+  const [upgraded, setUpgraded] = useState<string | null>(null);
+
+  /** 把孩子的「当前级别」改成下一级（明天的今日任务/推荐读会按新级别来） */
+  async function upgradeTo(next: string) {
+    const lv = levelLabel(next);
+    try {
+      await api.updateChild({ level: lv });
+      setUpgraded(lv);
+    } catch (e) {
+      setError("升级失败：" + (e as Error).message);
+    }
+  }
 
   /* 载入总览 */
   useEffect(() => {
@@ -317,9 +330,19 @@ export default function ShelfView({
           {dueBooks.length > 0 && (
             <span className="tag warm">待复习 {dueBooks.length}</span>
           )}
-          {series.suggestUpgrade && (
-            <span className="tag warm" title="这一级快读完了">
-              可以升 {levelLabel(series.suggestUpgrade)} 了
+          {series.suggestUpgrade && !upgraded && (
+            <button
+              type="button"
+              className="btn small"
+              title="把孩子的『当前级别』改成下一级（今天的书不变，明天起按新级别选题）"
+              onClick={() => void upgradeTo(series.suggestUpgrade!)}
+            >
+              🎉 可以升 {levelLabel(series.suggestUpgrade)} 了 · 点此升级 ↑
+            </button>
+          )}
+          {upgraded && (
+            <span className="tag ok" title="已写回孩子档案的『当前级别』">
+              已升到 RAZ {upgraded} ↑ 明天按新级别选题
             </span>
           )}
           {nextUnread && onOpenItem && (

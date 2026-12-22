@@ -39,11 +39,14 @@ function TaskCard({
   onOpen,
   onToggle,
   onNavigate,
+  canUndo,
 }: {
   task: TodayTask;
   onOpen: () => void;
   onToggle: () => void;
   onNavigate: (tab: "phonics" | "sight") => void;
+  /** 已完成时能不能点 ✓ 撤销（家长模式可以；小朋友模式防止误点） */
+  canUndo?: boolean;
 }) {
   const link = LINK_TASKS[task.id] ?? null;
   const hasTarget = !!task.target;
@@ -101,23 +104,50 @@ function TaskCard({
         <div className="hint">{task.hint}</div>
       )}
 
-      {task.done ? (
-        <span className="check" aria-label="已完成">
-          ✓
-        </span>
-      ) : link ? (
-        <span className="check go" title="去对应菜单完成，完成会自动勾上">
-          →
-        </span>
-      ) : task.steps && task.steps.length > 0 ? (
-        <span className="check go" title="在书里做完三步，自动打勾">
-          →
-        </span>
-      ) : (
-        <span className="check go" title="去完成，做完自动勾上">
-          →
-        </span>
-      )}
+      {/* 右下角：✓ 手动标记完成（加 1 颗星）/ 已完成后可撤销 + → 去打开 */}
+      <div className="task-actions">
+        {!task.done && (
+          <button
+            type="button"
+            className="check mark"
+            title="标记完成（+1 颗星）"
+            aria-label="标记完成"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggle();
+            }}
+          >
+            ✓
+          </button>
+        )}
+        {task.done ? (
+          canUndo ? (
+            <button
+              type="button"
+              className="check"
+              title="已完成 · 点一下撤销（-1 颗星）"
+              aria-label="已完成，点一下撤销"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggle();
+              }}
+            >
+              ✓
+            </button>
+          ) : (
+            <span className="check" aria-label="已完成">
+              ✓
+            </span>
+          )
+        ) : canClick ? (
+          <span
+            className="check go"
+            title={link ? "去对应菜单完成，完成会自动勾上" : task.steps && task.steps.length > 0 ? "去书里做（做完会自动打勾）" : "去完成，做完自动勾上"}
+          >
+            →
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -292,6 +322,7 @@ export default function HomeView({
             onOpen={() => t.target && onOpenItem(t.target.itemId)}
             onToggle={() => onToggle(t.id, !t.done)}
             onNavigate={onNavigate}
+            canUndo={!kidMode}
           />
         ))}
       </div>

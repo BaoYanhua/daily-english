@@ -77,6 +77,18 @@ export default function RoadmapView({ onNavigate }: Props) {
       .catch((e: Error) => setError(e.message));
   }
 
+  /** 一键升级：把孩子的「当前级别」改成下一级，并切到新级别的路线 */
+  async function upgradeToNext() {
+    if (!data?.next) return;
+    const code = data.next.replace(/^RAZ\s*/i, ""); // "RAZ A" → "A"
+    try {
+      await api.updateChild({ level: code });
+      pickLevel(code); // RAZ_LEVELS 里是 "aa" + "A"…"Z2"（只有 aa 小写），直接用 code
+    } catch (e) {
+      setError("升级失败：" + (e as Error).message);
+    }
+  }
+
   const grouped = useMemo(() => {
     const out: Record<string, RoadmapCard[]> = { graded: [], video: [], song: [], phonics: [] };
     for (const c of data?.cards ?? []) (out[c.kind] ?? (out[c.kind] = [])).push(c);
@@ -134,8 +146,20 @@ export default function RoadmapView({ onNavigate }: Props) {
       </div>
 
       {data.upgrade.ready && (
-        <div className="banner ok">
-          这一级已经读完 {data.upgrade.readThisLevel} 本了，可以考虑升 {data.next ?? "下一级"} 🎉
+        <div className="banner ok" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <span>
+            这一级已经读完 {data.upgrade.readThisLevel} 本了，可以考虑升 {data.next ?? "下一级"} 🎉
+          </span>
+          {data.next && (
+            <button
+              type="button"
+              className="btn small primary"
+              title="把孩子的『当前级别』改成下一级（今天的书不变，明天起按新级别选题）"
+              onClick={() => void upgradeToNext()}
+            >
+              升到 {data.next} ↑
+            </button>
+          )}
         </div>
       )}
 
