@@ -1,16 +1,39 @@
+# ============================================================
+# 英语学习中心 v2 · NAS Docker 部署
+#
+#   data/ 必须包含：app.db、covers/、thumbs/、nas.json（极空间 WebDAV 的地址 / 账号 / 密码 / 根目录）
+#   素材在 NAS 上走 WebDAV → 不用再挂 /media
+#
+# 用法（在部署目录里）：
+#   docker compose up -d --build
+#   → http://<NAS 的 IP>:8080
+#
+# 说明：
+#   · network_mode: host —— 容器与 NAS 同一个网络栈：
+#       ① 能直连 NAS 的局域网地址:5005 的 WebDAV；② NAS 换 IP 时「自动找回」也扫得到局域网
+#       （如果用 bridge 网络，自动找回只能扫容器网段 → 请加环境变量 NAS_HOSTS=<NAS IP>）
+#   · 升级：换掉 src/ + dist/ 后重新 build（或重建容器）——data 在 NAS 目录里，进度不丢
+# ============================================================
+
 services:
   app:
     build: .
     image: english-hub:latest
     container_name: english-hub
     restart: unless-stopped
-    ports:
-      - "${PORT:-8080}:8080"
+    # 与 NAS 同网络（host）：端口直接用 PORT（默认 8080）；不用写 ports
+    network_mode: host
     environment:
+      PORT: "${PORT:-8080}"
       APP_PASSWORD: "${APP_PASSWORD:-}"
+      # 可选：自动找 NAS 时额外试的地址（逗号分隔，如 NAS 的局域网 IP）
+      NAS_HOSTS: "${NAS_HOSTS:-}"
     volumes:
-      # 运行时数据：SQLite + 录音 + 封面。备份这个目录就是全量备份
+      # 运行时数据：SQLite + 封面 + 缩略图 + nas.json + 备份
       - ./data:/app/data
-      # 素材目录：只读挂载，应用永远改不了原文件
-      # 极空间上用 NAS 共享文件夹路径替换 ${MEDIA_DIR}
-      - "${MEDIA_DIR:-./media}:/media:ro"
+
+    # 如果只能用 bridge 网络，把上面 network_mode 那行删掉，改用下面这几行：
+    # ports:
+    #   - "${PORT:-8080}:8080"
+    # extra_hosts:
+    #   - "host.docker.internal:host-gateway"

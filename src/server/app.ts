@@ -8,8 +8,15 @@ import { lanUrls } from "./network.ts";
 import { rediscoverNas } from "./nasDiscovery.ts";
 
 // qrcode 是 CJS 包 → 用 createRequire 引入（tsconfig 没开 esModuleInterop）
+// 它只用来给设置页画「手机访问二维码」：没装（比如极简 Docker 镜像不装 node_modules）也能正常跑，只是不显示二维码
+type QrCodeLib = { toDataURL(text: string, opts?: Record<string, unknown>): Promise<string> };
 const require = createRequire(import.meta.url);
-const QRCode = require("qrcode") as { toDataURL(text: string, opts?: Record<string, unknown>): Promise<string> };
+let QRCode: QrCodeLib | null = null;
+try {
+  QRCode = require("qrcode") as QrCodeLib;
+} catch {
+  QRCode = null;
+}
 import { resolveAssetPath, streamFile } from "./media.ts";
 import { mimeOf, joinInsideRoot } from "../shared/paths.ts";
 import { ensureChild, listChildren } from "./children.ts";
@@ -308,7 +315,7 @@ export function createApp(opts: AppOptions): http.Server {
         const pnum = port ?? (Number((req.headers.host ?? "").split(":")[1]) || 8080);
         const urls = lanUrls(pnum);
         let qr: string | null = null;
-        if (urls[0]) {
+        if (urls[0] && QRCode) {
           try {
             qr = await QRCode.toDataURL(urls[0], { width: 240, margin: 1, errorCorrectionLevel: "M" });
           } catch {

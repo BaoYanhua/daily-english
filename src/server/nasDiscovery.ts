@@ -19,7 +19,37 @@ import fs from "node:fs";
 import path from "node:path";
 import type { NasConfig } from "./webdav.ts";
 
-/** 本机所有 IPv4 所在 /24 网段的候选地址（不含本机自己的地址） */
+/**
+ * Linux 的默认网关（/proc/net/route）——Docker bridge 网络里它就是宿主机（NAS 自己）。
+ * Windows / 拿不到时返回空数组。
+ */
+function defaultGateways(): string[] {
+  try {
+    const lines = fs.readFileSync("/proc/net/route", "utf8").split("\n").slice(1);
+    for (const l of lines) {
+      const p = l.trim().split(/\s+/);
+      if (p[1] !== "00000000") continue; // default route 的 Destination 是 0.0.0.0
+      const hex = p[2];
+      if (!hex || hex.length !== 8) continue;
+      // 小端序：每 2 位十六进制是一段，要从高位往低位读
+      const b: number[] = [];
+      for (let i = 6; i >= 0; i -= 2) b.push(parseInt(hex.slice(i, i + 2), 16));
+      return [b.join(".")];
+    }
+  } catch {
+    /* 非 Linux 或读不到 → 忽略 */
+  }
+  return [];
+}
+
+/**
+ * 本机所有 IPv4 所在 /24 网段的候选地址（不含本机自己的地址）
+ * + 容器里的额外候选：NAS_HOSTS 环境变量 / host.docker.internal / 默认网关。
+ *
+ * 为什么：Docker（bridge 网络）里 os.networkInterfaces() 只有 172.x 容器网段，
+ * 扫不到 NAS 的局域网网段；极端情况（NAS 的 WebDAV 只绑了 LAN IP）连网关也不通 →
+ * 可以用 NAS_HOSTS=<NAS 的局域网 IP> 显式告诉它。
+ */
 export function candidateHosts(): string[] {
   const out = new Set<string>();
   for (const list of Object.values(os.networkInterfaces())) {
@@ -35,6 +65,10 @@ export function candidateHosts(): string[] {
       }
     }
   }
+  // 局域网候选在前；容器里的额外候选放后面（可能是主机名，不一定是 IPv4）
+  for (const h of (process.env.NAS_HOSTS ?? "").split(",").map((s) => s.trim()).filter(Boolean)) out.add(h);
+  out.add("host.docker.internal");
+  for (const g of defaultGateways()) out.add(g);
   return [...out];
 }
 

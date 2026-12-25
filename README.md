@@ -334,15 +334,16 @@ media/
 
 ---
 
-## Docker 部署（NAS）
+## Docker 部署（NAS，24 小时在线）
 
-```bash
-docker compose up -d
-```
+网站现在跑在电脑上 → 电脑一关就连不上。把服务搬到 NAS 的 Docker 里就能 24 小时在线：
 
-- 素材目录只读挂载
-- `data/` 独立挂载，升级镜像不丢进度
-- 路径改 `docker-compose.yml`
+- 部署包：`D:\Workspace\english-hub-nas-deploy\`（app + data）→ 已上传到 NAS `/英语资料/english-hub-nas/`
+- 极空间 Docker 建容器：镜像 `node:24-alpine` + host 网络 + 挂 `app→/app`、`data→/app/data` + 命令 `node src/server/index.ts`
+- 打包/上传脚本：`node scripts/pack-nas-deploy.ts` / `node scripts/upload-nas-deploy.ts --apply`
+- 完整步骤（含 bridge 网络、升级、备份、没有 Docker 的备选）→ [docs/NAS-Docker-24小时在线部署.md](docs/NAS-Docker-24小时在线部署.md)
+
+也可直接 `docker compose up -d --build`（本仓库 Dockerfile 会构建前端 + 装 qrcode）。
 
 ---
 
@@ -619,3 +620,11 @@ node scripts/extract-sentences.ts     # 抽句子 + 书页布局（pdf.js，1867
 - 说明：星星 = 4 项任务各 1 星 + 全勤 5 星；「读一本书」= 当天分配的书 听一遍 + 看图读一遍 两步都做；读别的书只记进度/复习
 - 学习路线 / 书架 的「可以升级」提示 → 可点的「升到 RAZ X ↑」按钮（= 改孩子档案的当前级别；今天已分配的书不变，明天起按新级别选题）
 - 详见 [docs/改动-2026-12-22-恢复手动加星与一键升级.md](docs/改动-2026-12-22-恢复手动加星与一键升级.md)
+
+### 2026-12-25：让网站 24 小时在线（NAS Docker 部署准备）
+
+- 原因：网页服务跑在电脑上（关机/睡眠就断）；已把电源改成「接通电源永不睡眠」（原来 30 分钟就睡）
+- 重写 `Dockerfile` / `docker-compose.yml` / 新增 `.dockerignore`：适配「素材全在 NAS、走 WebDAV」，host 网络
+- `qrcode` 改可选（没装 node_modules 也能跑，只是不显示二维码）；NAS 自动找回新增容器候选（`NAS_HOSTS` / `host.docker.internal` / 默认网关）
+- 新增 `scripts/pack-nas-deploy.ts`（部署包）与 `scripts/upload-nas-deploy.ts`（WebDAV 上传）；部署包已传到 NAS `/英语资料/english-hub-nas/`
+- 详见 [docs/NAS-Docker-24小时在线部署.md](docs/NAS-Docker-24小时在线部署.md)

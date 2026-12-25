@@ -383,4 +383,8 @@ test("NAS 自动找回：candidateHosts 是局域网 IPv4、probeTcp 能探端�
   const hosts = candidateHosts();
   assert.ok(Array.isArray(hosts), "candidateHosts 返回数组");
   for (const h of hosts.slice(0, 8)) assert.match(h, /^(\d{1,3}\.){3}\d{1,3}$/, "应是 IPv4 地址: " + h);
+  assert.ok(hosts.includes("host.docker.internal"), "容器里额外试宿主机地址（host.docker.internal）");
+  process.env.NAS_HOSTS = "10.9.8.7";
+  assert.ok(candidateHosts().includes("10.9.8.7"), "NAS_HOSTS 环境变量会加进候选");
+  delete process.env.NAS_HOSTS;
 });

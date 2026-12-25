@@ -1,0 +1,12 @@
+# 构建镜像时不要带进去的东西
+node_modules
+dist
+data
+media
+.git
+docs
+test
+scripts
+*.log
+*.zip
+_*
