@@ -1,98 +1,105 @@
-# 让网站 24 小时在线：把服务搬到 NAS 的 Docker 里
+# 让网站 24 小时在线：已部署到 NAS 的 Docker 里 ✅
 
-> 2026-12-25 家长反馈：「每次我把电脑关上的时候，网站就连不上了。要怎么解决？可以把网站部署到 NAS 的 Docker 上吗？」
+> 2026-12-25 晚实际完成部署。**现在网站跑在极空间 NAS 上，电脑关了/睡了也能用。**
 
-## 0. 为什么电脑一关就连不上
+## ✅ 现在怎么用
 
-- 网站**程序**现在跑在这台电脑上：`node src/server/index.ts`，监听 `0.0.0.0:8080`（进程 pid 变了也没关系）
-- 素材在极空间 NAS 上（WebDAV），但**网页服务本身在电脑上**
-- 电脑关机 / 睡眠 → 这个进程就没了 → 手机、平板、浏览器都连不上
+| 项 | 值 |
+|---|---|
+| **访问地址** | **http://<NAS 的 IP>:18080/** ← **注意端口是 18080**（NAS 的 8080 被别的服务占了） |
+| 容器 | 极空间 Docker → 容器 → **english-hub**（`node:24-alpine`，运行中） |
+| 开机自启 | 容器「开机后自动启动此容器」= 开 ✓（NAS 重启后自己起来） |
+| 数据 | NAS 上 `英语资料/english-hub-nas/data/`（app.db / covers / thumbs / nas.json / backups） |
+| 代码 | NAS 上 `英语资料/english-hub-nas/app/`（src / dist / package.json …） |
+| 电脑 | 旧版服务已停；电脑的「开机自启」已停用（`.disabled`）；桌面新增快捷方式 **「英语学习中心（NAS）」** |
 
-另外查到：这台电脑的电源计划是「**30 分钟不用就睡眠**」（接电源也一样）。
-→ 已改成「**接通电源时永不睡眠**」：`powercfg /change standby-timeout-ac 0`（已生效，复查 `当前交流电源设置索引: 0x00000000`）。
-→ 合盖动作（`LIDACTION`）这台机器没有该设置项，如需「合盖也不睡」：Windows 设置 → 系统 → 电源和电池 → 关闭盖子时 → 「不采取任何操作」。
+> ⚠️ NAS 的 IP 是路由器 DHCP 分的，会变（12-18 以来变过 .209→.216→.239→.246→.28→.47）。
+> 建议在路由器里给 NAS 绑定**固定 IP**（DHCP 静态分配）→ 地址就一直是这个。
+> 如果哪天打不开：先看极空间 App 里 NAS 的当前 IP，把地址里的 IP 换掉即可。
+> 电脑上旧版数据是一份 18:04 的副本，**不要再启动电脑版**（两份数据会分叉）。
 
-⚠️ 这些只是续命：**电脑真关机 / 重启了一样连不上**。要 24 小时在线，得把服务放到一直开着的设备上 → **NAS 的 Docker**。
+## 部署详情（实际配置）
 
-## 1. 部署架构（现在这一版）
+| 配置项 | 值 |
+|---|---|
+| 镜像 | `node:24-alpine`（164.2 MB，从 Docker Hub 拉取） |
+| 容器名 | `english-hub` |
+| 端口 | 本地 **18080** → 容器 **8080**（TCP） |
+| 网络 | 默认 **bridge** |
+| 挂载 | `英语资料/english-hub-nas/app` → `/app`；`英语资料/english-hub-nas/data` → `/app/data` |
+| 命令 | `node /app/src/server/index.ts`（EntryPoint 默认 `docker-entrypoint.sh`） |
+| 控制台 | None（不分配 TTY） |
+| 环境变量 | `NAS_HOSTS=<NAS 的 IP>`（自动找 NAS 时先试这个；另外程序会自动试宿主机网关） |
+| 性能限制 | CPU 4 / 内存 8192 MB（默认） |
+| 自动启动 | 开机后自动启动此容器 ✓ |
 
-```
-极空间 NAS
-├─ /英语资料/english-hub-nas/app/     ← 代码 + 前端 dist（2026-12-25 已传好）
-│    ├─ src/  dist/  package.json  Dockerfile  docker-compose.yml …
-├─ /英语资料/english-hub-nas/data/    ← 运行数据（已传好）
-│    ├─ app.db（86.6 MB 快照）  covers/  thumbs/  nas.json
-└─ Docker 容器 english-hub：node:24-alpine + 挂载上面两个目录
-    → http://<NAS 的 IP>:8080
-```
+### 为什么端口是 18080
 
-- 服务端**零 npm 依赖**（Node 24 直接跑 TS）；唯一用到的 `qrcode`（设置页「手机访问二维码」）已**改成可选** → 不装 node_modules 也能跑，只是不显示二维码
-- 素材仍然走极空间 WebDAV（`data/nas.json`，NAS 换 IP 时自动找回照常工作）
+第一次按 `8080→8080` 建 → 启动失败：
+`driver failed programming external connectivity … listen tcp4 0.0.0.0:8080: bind: address already in use`
+→ NAS 自己的 8080 被占用了 → 换成 **18080→8080**，成功。
 
-## 2. 已经准备好的东西
+### 容器里 NAS 是怎么连上的（重要）
+
+容器是 bridge 网络，`os.networkInterfaces()` 只有 172.x 的容器网段 → 扫不到 NAS 的局域网地址。
+但 **Docker 的默认网关 = 宿主机（NAS 自己）= 172.17.0.1** → 程序把默认网关加入候选（`nasDiscovery.ts` 的 `defaultGateways()`，读 `/proc/net/route`）→ 探测 `172.17.0.1:5005` → WebDAV 通 → **自动把容器里的 `data/nas.json` 改成了 `http://172.17.0.1:5005`**（实测 `/api/nas/status` 返回 `{"url":"http://172.17.0.1:5005"}`）。
+这样即使 NAS 的局域网 IP 再变，容器自己也找得到（走网关），不受影响。
+> 电脑上 `data/nas.json` 还是 `http://<NAS 的 IP>:5005`（电脑版停用了，无所谓）。
+
+### 数据同步（已做）
+
+- 17:34 打的部署包快照 → 之后 17:36–18:04 孩子又读了 12 本书（13 条 progress，play_count 75）
+- 处理：停电脑服务 → `PRAGMA wal_checkpoint(TRUNCATE)` + `VACUUM INTO` 新快照（86.6 MB）→ 停容器 → WebDAV `PUT` 覆盖 `data/app.db`（旧的 `-wal/-shm` 停容器后已自动消失）→ 启动容器
+- 验证：NAS 上的 app.db = 56 条 progress / 最新 18:04:05 / play_count 75 ✓
+- 站点验证：`/api/today` 200（玥玥 / RAZ aa / ⭐1 / 读一本书 Funny Cat ✓）、今日任务页正常、进书页书页图 773×1000 加载正常（走 WebDAV ✓）
+
+## 日常操作：在极空间里怎么开关 / 重启
+
+极空间 App（或网页版 5055）→ **Docker** → 左侧 **容器** → 找到 **english-hub**：
+
+- 卡片右上 **⏻** 图标 → 弹层：**开始 / 停止 / 重启 / 暂停**
+- **⋮**（操作）→ 日志 / 详情 / 编辑 / 复制 / 导出配置 / 删除…
+- 容器运行中时可点 **日志** 看启动信息
+- 改配置：`⋮ → 编辑 → 无损编辑`（只能改少量参数）或 `编辑配置后新建容器`（完整改，会重建）
+
+## 以后怎么升级网站
+
+1. 在电脑上改代码 → `npm run build`
+2. `node scripts/pack-nas-deploy.ts`（把 src+dist+最新 app.db 等打成 `D:\Workspace\english-hub-nas-deploy`）
+3. `node scripts/upload-nas-deploy.ts --apply` → 传到 NAS `英语资料/english-hub-nas/`
+   - ⚠️ 这个脚本会连 `data/` 一起覆盖（app.db 是电脑上的快照！）。**如果 NAS 已在用，别用整包上传覆盖 data**——只传 `app/` 里的 src、dist 即可；或先把 NAS 上的 data 备份下来。
+   - 只更新前端/服务端：可只把 `app/src`、`app/dist` 传上去（WebDAV），然后极空间里**重启容器**
+   - 更稳的做法：改完 `app/` 后走极空间 Docker 的「编辑配置后新建容器」或直接重启
+4. 重启容器（⏻ → 重启）→ 打开 http://<NAS 的 IP>:18080/ 确认
+
+## 备份
+
+- 备份 NAS 上 `英语资料/english-hub-nas/data/` 就是全量备份（app.db + covers + thumbs + nas.json）
+- 每次启动自动在 `data/backups/` 留一份（保留最近 7 份）
+
+## 已知小问题（不影响使用）
+
+1. **设置页「手机 / 平板访问」显示的地址是容器内网地址**（`http://172.17.0.3:8080`）→ 别照它；手机平板用 **http://<NAS 的 IP>:18080/**（同一个 Wi-Fi）。
+2. 那里也**不显示二维码**（容器里没装 node_modules/qrcode；程序已改成可选：没装就跳过二维码）。
+3. `/api/network` 的地址是容器视角；真正给家人用的地址以 NAS 的局域网 IP 为准。
+4. NAS 的 DHCP IP 会变 → 建议路由器里绑固定 IP。
+
+## 部署包 / 脚本（在电脑上）
 
 | 东西 | 位置 |
 |---|---|
-| 部署包（本机） | `D:\Workspace\english-hub-nas-deploy\`（app + data，144.7 MB / 3217 个文件） |
-| **NAS 上已上传** | WebDAV `英语资料/english-hub-nas/`（在账号目录下；极空间 App 文件里找「英语资料 → english-hub-nas」） |
-| 重新生成部署包 | `node scripts/pack-nas-deploy.ts` |
-| 重新上传到 NAS | `node scripts/upload-nas-deploy.ts --apply` |
-| Dockerfile / compose | 仓库根目录（已按「素材走 NAS、不再挂 /media」重写） |
+| 部署包 | `D:\Workspace\english-hub-nas-deploy\`（app + data） |
+| 重新生成 | `node scripts/pack-nas-deploy.ts` |
+| 上传 | `node scripts/upload-nas-deploy.ts`（dry-run）/ `--apply` |
+| Dockerfile / compose | 仓库根目录（`docker compose up -d --build` 也可在别处 docker 用） |
 
-> 上传时的 NAS 地址（又变了……由 `/api/nas/rediscover` 自动找回并写回 `data/nas.json`）：`<NAS 当前 IP>:5005`
+## 这次改的代码（2026-12-25）
 
-## 3. 在极空间 App 里建容器（一次性，约 3 分钟）
-
-> 极空间 App → **Docker**（没有的话：应用中心装 Docker / 设置里开启）。各版本文字略有出入，思路是「拉镜像 → 新建容器 → 配挂载/网络/命令 → 启动」。
-
-1. **拉镜像**：镜像 → 添加 → 搜索 `node` → 选 **`node:24-alpine`** → 下载（或直接填 `node:24-alpine`）。
-2. **新建容器**（镜像选 node:24-alpine）：
-   - 容器名：`english-hub`
-   - **网络：host**（推荐）
-     - 与 NAS 同一网络栈 → 能直连 NAS 的局域网地址 `:5005` 的 WebDAV；NAS 换 IP 时网站里的「自动找回」也扫得到局域网
-     - 如果只能用 bridge：端口映射 `8080 → 8080 (TCP)`，并加环境变量 `NAS_HOSTS=<NAS 的局域网 IP>`
-   - **挂载（卷）**：
-     - 极空间 `英语资料/english-hub-nas/app` → 容器 `/app`（只读）
-     - 极空间 `英语资料/english-hub-nas/data` → 容器 `/app/data`（读写）
-   - **工作目录**：`/app`
-   - **启动命令 / 入口**：`node src/server/index.ts`
-   - 环境变量：`PORT=8080`（可选，默认就是 8080）
-   - **重启策略**：总是重启 / `always`（NAS 重启后网站自己起来）
-3. 点**启动** → 浏览器开 `http://<NAS 的 IP>:8080`。
-
-> 免构建方式（官方 node 镜像 + 挂载）没有 node_modules → 设置页的「手机访问二维码」不显示（网址照常显示），其它功能都正常。
-> 想要二维码：在能跑 docker 的机器上 `docker compose up -d --build`（仓库里的 Dockerfile 会装 qrcode 并构建 dist）。
-
-## 4. 上线后要做的切换
-
-1. **停掉电脑上原来的服务**（别两边同时写 data，进度会不同步）：
-   - 任务管理器结束旧的 `node.exe`；或停掉「启动英语学习中心」开机自启快捷方式
-   - 本文件写作时电脑上跑的：pid 39260（`node src/server/index.ts`）
-2. 打开 `http://<NAS IP>:8080` → 今日任务 / 书架 / 阅读页 / 动画 都正常
-3. 手机、平板也试一下：`http://<NAS IP>:8080`
-4. **把电脑关机 → 用手机再打开** → 还能打开 = 成功 ✅
-
-## 5. 之后怎么升级 / 备份
-
-- **升级网站**：改代码 → `npm run build` → `node scripts/pack-nas-deploy.ts` → `node scripts/upload-nas-deploy.ts --apply` → 极空间里重启容器（如果只改了前端，重启也不一定需要；重启最稳）
-- **备份**：`data/` 就是全部（app.db、covers、thumbs、nas.json）→ 备份 `english-hub-nas/data` 即可；每次启动还会自动在 `data/backups/` 留一份（保留 7 份）
-- ⚠️ 电脑版和 NAS 版**不要同时跑**（各自一份 data 会分叉）
-
-## 6. 如果极空间没有 Docker 功能
-
-- **备选 1**：让电脑长期开着：已设「接通电源永不睡眠」；合盖不睡去 Windows 设置里改；保留开机自启。缺点：关机/重启/断电就断。
-- **备选 2**：找一台常开的旧电脑 / 小主机 / 树莓派，跑同样的 Docker（或直接 `node src/server/index.ts`）。
-- **备选 3**：有些极空间型号有「网页服务 / 反向代理」等，需要确认型号是否支持自定义 Node 应用。
-
-## 7. 这次改的代码
-
-- `Dockerfile`：重写 —— 两阶段构建（npm ci + vite build → node:24-alpine 运行时 `npm ci --omit=dev`）；环境 `PORT/DATA_DIR`；不再有 `/media` 挂载
-- `docker-compose.yml`：重写 —— `network_mode: host`、`./data:/app/data`、`PORT`/`APP_PASSWORD`/`NAS_HOSTS`；bridge 备选写法注释里
-- `.dockerignore`：新增（排除 node_modules/dist/data/media/.git/docs/test/scripts）
-- `src/server/app.ts`：`qrcode` 改成 try/catch 可选（没装 → `/api/network` 的 `qr` 为 null，前端不显示二维码，其它正常）
-- `src/server/nasDiscovery.ts`：容器里的额外候选地址 —— 环境变量 `NAS_HOSTS`、`host.docker.internal`、Linux 默认网关（读 `/proc/net/route`）→ bridge 网络里也能找回 NAS；局域网候选仍然排前面
-- `test/app.test.ts`：补 `host.docker.internal` / `NAS_HOSTS` 的断言（213 pass）
-- `scripts/pack-nas-deploy.ts`：生成部署包（app + `VACUUM INTO` 的 app.db 快照 + covers/thumbs/nas.json）
-- `scripts/upload-nas-deploy.ts`：WebDAV 上传部署包到 `<root>/english-hub-nas/`（dry-run / `--apply`）
-- `README.md`：Docker 段 + 12-25 变更记录
-- 文档：本文件
+- `Dockerfile`：两阶段构建（npm ci + vite build → node:24-alpine 运行时 `npm ci --omit=dev`）；`PORT`/`DATA_DIR`；不再挂 `/media`
+- `docker-compose.yml`：`network_mode: host`（compose 场景）、`./data:/app/data`、`PORT`/`APP_PASSWORD`/`NAS_HOSTS`
+- `.dockerignore`
+- `src/server/app.ts`：`qrcode` 改 try/catch 可选
+- `src/server/nasDiscovery.ts`：候选地址 + `NAS_HOSTS` 环境变量、`host.docker.internal`、Linux 默认网关（`/proc/net/route`）→ 容器 bridge 里也能找回 NAS
+- `test/app.test.ts`：补对应断言（213 pass）
+- `scripts/pack-nas-deploy.ts`、`scripts/upload-nas-deploy.ts`
+- 本文档；`README.md`

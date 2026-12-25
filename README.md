@@ -621,10 +621,12 @@ node scripts/extract-sentences.ts     # 抽句子 + 书页布局（pdf.js，1867
 - 学习路线 / 书架 的「可以升级」提示 → 可点的「升到 RAZ X ↑」按钮（= 改孩子档案的当前级别；今天已分配的书不变，明天起按新级别选题）
 - 详见 [docs/改动-2026-12-22-恢复手动加星与一键升级.md](docs/改动-2026-12-22-恢复手动加星与一键升级.md)
 
-### 2026-12-25：让网站 24 小时在线（NAS Docker 部署准备）
+### 2026-12-25：已把网站部署到极空间 NAS 的 Docker 里（24 小时在线）
 
-- 原因：网页服务跑在电脑上（关机/睡眠就断）；已把电源改成「接通电源永不睡眠」（原来 30 分钟就睡）
-- 重写 `Dockerfile` / `docker-compose.yml` / 新增 `.dockerignore`：适配「素材全在 NAS、走 WebDAV」，host 网络
-- `qrcode` 改可选（没装 node_modules 也能跑，只是不显示二维码）；NAS 自动找回新增容器候选（`NAS_HOSTS` / `host.docker.internal` / 默认网关）
-- 新增 `scripts/pack-nas-deploy.ts`（部署包）与 `scripts/upload-nas-deploy.ts`（WebDAV 上传）；部署包已传到 NAS `/英语资料/english-hub-nas/`
-- 详见 [docs/NAS-Docker-24小时在线部署.md](docs/NAS-Docker-24小时在线部署.md)
+- 访问地址：**http://<NAS 的 IP>:18080/**（NAS 的 8080 被占，用了 18080→容器 8080）
+- 容器 `english-hub`（`node:24-alpine`，bridge 网络，挂 `英语资料/english-hub-nas/{app,data}`，命令 `node /app/src/server/index.ts`，开机自启 ✓）
+- 容器里 NAS 自动找回走 Docker 网关 `172.17.0.1:5005`（nascDiscovery 新增：`NAS_HOSTS` / `host.docker.internal` / Linux 默认网关）
+- 数据：最新 app.db 已同步（56 条 progress / 最新 18:04）；电脑旧服务已停、开机自启已停用；桌面加了「英语学习中心（NAS）」快捷方式
+- 另：电脑电源已改「接通电源永不睡眠」；`qrcode` 改可选（容器里不显示二维码）
+- 代码：`Dockerfile` / `docker-compose.yml` / `.dockerignore` 重写；`scripts/pack-nas-deploy.ts`、`scripts/upload-nas-deploy.ts`
+- 完整记录与操作/升级说明 → [docs/NAS-Docker-24小时在线部署.md](docs/NAS-Docker-24小时在线部署.md)
